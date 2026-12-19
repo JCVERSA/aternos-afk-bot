@@ -49,7 +49,8 @@ code, .mono { font-family: var(--mono); }
 .muted { color: var(--muted); }
 .eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
 .icon-library { position: absolute; width: 0; height: 0; overflow: hidden; }
-.icon { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.icon { flex: none; width: 18px; height: 18px; fill: currentColor; }
+.brand-mark .icon { width: 22px; height: 22px; }
 .panel { background: var(--panel); border-radius: var(--radius); }
 
 .button, .nav-link, input, select, summary { min-height: 40px; border-radius: var(--control); }
@@ -66,7 +67,6 @@ code, .mono { font-family: var(--mono); }
   text-decoration: none;
 }
 .button.has-icon { padding-inline-start: 11px; }
-.button[data-command="start"] .icon { translate: 1.5px 0; }
 .button.primary { background: var(--accent); color: var(--deep); }
 .button.quiet { background: transparent; color: var(--secondary); }
 .button.danger { color: var(--bad); }
