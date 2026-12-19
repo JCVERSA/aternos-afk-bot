@@ -307,6 +307,7 @@ function showLogin(notification = "", tone) {
   message("session-message", "");
   byId("env-groups").replaceChildren();
   byId("env-form").hidden = true;
+  clearConnectionCue();
   message("ai-model-message", "");
   byId("aiModel").disabled = true;
   loginMessage(notification, tone);
@@ -633,6 +634,24 @@ byId("logout-button").addEventListener("click", async (event) => {
   });
 });
 
+const connectionSignal = document.querySelector(".connection-signal");
+let connectionCueTimer;
+
+function clearConnectionCue() {
+  clearTimeout(connectionCueTimer);
+  delete connectionSignal.dataset.motion;
+}
+
+function playConnectionCue(command) {
+  clearConnectionCue();
+  // Commit the reset so a rapid repeat can replay the same CSS animation.
+  void getComputedStyle(connectionSignal).animationName;
+  connectionSignal.dataset.motion = command;
+  // Also clear when the browser skips the animation (reduced motion or a hidden view).
+  connectionCueTimer = setTimeout(clearConnectionCue, 850);
+}
+connectionSignal.addEventListener("animationend", clearConnectionCue);
+
 byId("refresh-button").addEventListener("click", (event) => withBusy(event.currentTarget, async () => refresh()));
 commandButtons.forEach((button) => button.addEventListener("click", async () => {
   const activeSession = session;
@@ -643,6 +662,7 @@ commandButtons.forEach((button) => button.addEventListener("click", async () => 
   activeSession.command = command;
   renderStatus();
   message("action-message", waiting, "pending");
+  playConnectionCue(command);
   try {
     await request(`/api/bot/${command}`, {});
     if (session !== activeSession) return;
@@ -651,6 +671,7 @@ commandButtons.forEach((button) => button.addEventListener("click", async () => 
     await loadStatus(activeSession);
     if (session === activeSession) message("action-message", success, "ok");
   } catch (error) {
+    if (session === activeSession) clearConnectionCue();
     handleSessionError(activeSession, error, (detail) => message("action-message", detail, "bad"));
   } finally {
     if (session === activeSession) {

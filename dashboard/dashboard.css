@@ -20,6 +20,7 @@
   --control: 4px;
   --press: cubic-bezier(0.32, 0.72, 0, 1);
   --fast: 150ms;
+  --link-travel: 400ms;
   --spin: 700ms;
   --bar-height: 60px;
   --gutter: 32px;
@@ -135,14 +136,46 @@ input[aria-invalid="true"] { border-color: var(--bad); }
 .endpoint span { display: block; font-size: 12px; }
 .endpoint strong { font-weight: 500; overflow-wrap: anywhere; }
 .connection-track { position: relative; height: 0; border-top: 1px dashed var(--control-edge); }
-.connection-track::before, .connection-track::after, .connection-track span { position: absolute; top: -4px; width: 7px; height: 7px; border-radius: 1px; background: var(--control-edge); }
+.connection-track::before, .connection-track::after, .connection-marker {
+  position: absolute;
+  top: -4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
+  background: var(--control-edge);
+}
 .connection-track::before, .connection-track::after { content: ''; }
 .connection-track::before { left: 0; }
 .connection-track::after { right: 0; }
-.connection-track span { display: none; left: calc(50% - 3px); transform: rotate(45deg); }
+.connection-marker { display: none; left: calc(50% - 3px); transform: rotate(45deg); }
 [data-tone="ok"] .connection-track { border-top-style: solid; border-color: var(--ok); }
 [data-tone="ok"] .connection-track::before, [data-tone="ok"] .connection-track::after { background: var(--ok); }
-[data-tone="pending"] .connection-track span, [data-tone="warn"] .connection-track span { display: block; background: var(--signal); }
+[data-tone="pending"] .connection-marker, [data-tone="warn"] .connection-marker { display: block; background: var(--signal); }
+
+/* The spark covers the track so its travel follows the layout without measuring it in JS. */
+.connection-signal {
+  --spark-color: var(--accent);
+  --spark-travel: translateX(calc(100% - 10px));
+  --spark-center: translateX(calc(50% - 5px));
+  position: absolute;
+  inset: -4.5px 0 auto;
+  height: 10px;
+  pointer-events: none;
+  background: radial-gradient(circle, var(--spark-color) 50%, transparent 72%) left center / 10px 10px no-repeat;
+  opacity: 0;
+}
+.connection-signal[data-motion] { animation: link-travel var(--link-travel) linear; }
+.connection-signal[data-motion="stop"] {
+  --spark-color: var(--warn);
+  animation-direction: reverse;
+  animation-duration: 280ms;
+}
+.connection-signal[data-motion="restart"] { animation-direction: alternate; animation-duration: 340ms; animation-iteration-count: 2; }
+@keyframes link-travel {
+  from { transform: translate(0, 0); opacity: 0; }
+  15%, 85% { opacity: 1; }
+  to { transform: var(--spark-travel); opacity: 0; }
+}
 .bot-foot a { display: inline-flex; align-items: center; min-height: 44px; }
 .metrics-section { margin-top: 32px; }
 .section-heading { margin-bottom: 12px; }
@@ -224,11 +257,19 @@ input[aria-invalid="true"] { border-color: var(--bad); }
   .bot-head { flex-direction: column; align-items: flex-start; gap: 12px; }
   .connection { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-block: 16px 12px; }
   .connection-track { width: 0; height: 20px; margin-inline-start: 8px; border-top: 0; border-inline-start: 1px dashed var(--control-edge); }
-  .connection-track::before, .connection-track::after, .connection-track span { left: -4px; right: auto; }
+  .connection-track::before, .connection-track::after, .connection-marker { left: -4px; right: auto; }
   .connection-track::before { top: 0; }
   .connection-track::after { top: auto; bottom: 0; }
-  .connection-track span { top: calc(50% - 3px); }
+  .connection-marker { top: calc(50% - 3px); }
   [data-tone="ok"] .connection-track { border-inline-start-style: solid; }
+  .connection-signal {
+    --spark-travel: translateY(calc(100% - 10px));
+    --spark-center: translateY(calc(50% - 5px));
+    inset: 0 auto 0 -5.5px;
+    width: 10px;
+    height: auto;
+    background-position: center top;
+  }
   .metrics-section { margin-top: 24px; }
   .metric { padding: 12px; }
   .env-fields { grid-template-columns: minmax(0, 1fr); }
@@ -240,4 +281,5 @@ input[aria-invalid="true"] { border-color: var(--bad); }
   .button:not(.quiet) { transition: none; }
   .button:not(.quiet):not(:disabled):active { transform: none; }
   .spinner { animation: none; }
+  .connection-signal[data-motion] { animation: none; opacity: 1; transform: var(--spark-center); }
 }
