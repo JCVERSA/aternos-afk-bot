@@ -60,6 +60,13 @@ function maskSecret(value) {
   return `${value.slice(0, 4)}…${value.slice(-4)}`;
 }
 
+function normalizeBoolean(value) {
+  const v = value.toLowerCase();
+  if (['1', 'true', 'yes', 'on', 'enabled', 'activé'].includes(v)) return '1';
+  if (['0', 'false', 'no', 'off', 'disabled', 'désactivé'].includes(v)) return '0';
+  return value; // inchangé = invalide (sera rejeté après)
+}
+
 function validateEnvValue(spec, value) {
   if (value.length > MAX_VALUE_LEN) return 'Valeur trop longue (500 max).';
   if (/[\r\n\0]/.test(value)) return 'Les retours ligne sont interdits.';
@@ -72,8 +79,10 @@ function validateEnvValue(spec, value) {
       if (spec.max !== undefined && n > spec.max) return `Maximum ${spec.max}.`;
       return null;
     }
-    case 'boolean':
-      return value === '0' || value === '1' ? null : '0 ou 1 attendu.';
+    case 'boolean': {
+      const normalized = normalizeBoolean(value);
+      return normalized === '0' || normalized === '1' ? null : '0/1, true/false, yes/no, on/off attendu.';
+    }
     case 'enum':
       return spec.choices?.includes(value) ? null : `Valeurs possibles : ${(spec.choices || []).join(', ')}.`;
     case 'secret':
@@ -151,7 +160,9 @@ function createEnvEditor(envFile) {
       }
       const err = validateEnvValue(spec, trimmed);
       if (err) return { ok: false, error: err, status: 400 };
-      writeRaw(upsertEnvKey(readRaw(), key, trimmed));
+      // Normaliser booléens avant écriture
+      const toWrite = spec.type === 'boolean' ? normalizeBoolean(trimmed) : trimmed;
+      writeRaw(upsertEnvKey(readRaw(), key, toWrite));
       return { ok: true, restartRequired: true };
     },
   };
