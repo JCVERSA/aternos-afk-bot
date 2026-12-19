@@ -1,17 +1,39 @@
-# Aternos AFK Bot (24/7)
+# Aternos AFK Bot
 
-This is a simple **AFK bot** for Minecraft servers using **Mineflayer**.
+Bot Minecraft AFK (Mineflayer) pour garder un serveur Aternos en ligne, avec commande CLI `afk` et panneau d'administration web local.
 
-## ✅ Features:
-- Keeps your Aternos Minecraft server alive 24/7.
-- Uses jump action every 15 seconds to prevent AFK kicks.
-- Includes a small webserver to keep Replit running with UptimeRobot.
+## Installation rapide
 
-## ✅ How to Use:
-1. Edit `index.js`:
-   - Change `YOUR_SERVER_IP` to your Aternos server IP.
-   - Change `username` if you want a different bot name.
+Depuis le dépôt déjà cloné :
 
-2. Install Dependencies:
 ```bash
-npm install
+bash scripts/install-afk.sh
+```
+
+Une fois le script publié sur la branche `main`, tu pourras aussi l'installer à distance :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/GreenTeayn/aternos-afk-bot/main/scripts/install-afk.sh | bash
+```
+
+L'installeur vérifie Node.js ≥ 22 (et peut l'installer sous Debian/Ubuntu en root), installe les dépendances npm et crée `.env` (`chmod 600`) avec un jeton aléatoire `AFK_TOKEN`. Si `afk` est introuvable, ajoute `~/.local/bin` à ton `PATH` ou utilise `./afk.sh` depuis le dépôt.
+
+## Configuration et usage
+
+```bash
+afk env set HOST monserveur.aternos.me
+afk env set USERNAME AFK_Bot
+afk start
+afk status
+afk dashboard
+```
+
+Le panneau écoute uniquement sur `http://127.0.0.1:3000` (modifiable via `HTTP_PORT`) et demande le jeton `AFK_TOKEN` présent dans `.env`.
+
+## Commandes CLI
+
+- `afk start | stop | restart | status` — cycle de vie du processus
+- `afk logs [filtre]` — suivi des journaux en direct
+- `afk env [list|set|get|unset|edit]` — édition sécurisée de `.env`
+- `afk dashboard` — affiche ou ouvre l'URL du panneau local
+- `afk doctor` — vérifie Node.js, dépendances, `.env` et `AFK_TOKEN`

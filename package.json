@@ -1,0 +1,20 @@
+{
+  "name": "aternos-afk-bot",
+  "version": "1.0.0",
+  "description": "24/7 AFK bot for Aternos Minecraft Server with local management panel",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node index.js",
+    "afk:start": "./afk.sh start",
+    "afk:stop": "./afk.sh stop",
+    "afk:restart": "./afk.sh restart",
+    "afk:status": "./afk.sh status",
+    "afk:doctor": "./afk.sh doctor"
+  },
+  "dependencies": {
+    "mineflayer": "^4.39.1",
+    "express": "^4.18.2",
+    "dotenv": "^16.3.1"
+  }
+}

@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0912">
+  <title>AFK Bot — Console Aternos</title>
+  <link rel="stylesheet" href="/dashboard.css">
+  <script src="/dashboard.js" defer></script>
+</head>
+<body>
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 3v4m-2-4h4M4 11H2m20 0h-2M8 13h.01M16 13h.01M9 17h6"/><rect x="4" y="7" width="16" height="13" rx="3"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h7m4 0h5M4 17h3m4 0h9m-9-7V4M7 20v-6"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3m6 0h4"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m5-13 5 5-5 5m5-5H9"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5m4.6 0a7.6 7.6 0 1 0-2.2 5.4"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m9 5 11 7-11 7z"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 3v3m6-3v3m-6 12v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3"/></symbol>
+    <symbol id="i-memory" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 11v2m5-2v2m5-2v2M8 17v3m4-3v3m4-3v3"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v2"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 11v5m0-8h.01"/></symbol>
+  </svg>
+
+  <main id="auth-screen" class="auth-screen" aria-labelledby="login-title">
+    <section class="auth-card">
+      <div class="brand">
+        <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-bot"/></svg></span>
+        <span class="brand-text"><strong>AFK Bot</strong><span>Console Aternos</span></span>
+      </div>
+      <h1 id="login-title">Connexion</h1>
+      <p id="session-check" class="muted" role="status">Vérification de la session…</p>
+      <button id="retry-session" class="button" type="button" hidden>Réessayer</button>
+      <form id="login-form" method="post" action="/" hidden>
+        <p class="muted">Saisis le jeton <code>AFK_TOKEN</code> pour accéder à la console.</p>
+        <label for="token-input">Jeton d’accès</label>
+        <input id="token-input" type="password" placeholder="AFK_TOKEN" autocomplete="off" required>
+        <button id="login-button" class="button button-primary" type="submit" disabled>Se connecter</button>
+      </form>
+      <p id="login-error" class="login-error" role="alert"></p>
+      <p class="auth-note"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg> Le tableau de bord ne conserve pas ton jeton.</p>
+      <noscript><p class="login-error">Active JavaScript pour utiliser la console.</p></noscript>
+    </section>
+  </main>
+
+  <div id="dashboard" class="app" hidden>
+    <aside class="sidebar" aria-label="Console Aternos">
+      <div class="brand side-brand">
+        <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-bot"/></svg></span>
+        <span class="brand-text"><strong>AFK Bot</strong><span>Console Aternos</span></span>
+      </div>
+      <nav class="side-nav" aria-label="Rubriques du tableau de bord">
+        <p class="eyebrow nav-label">Pilotage</p>
+        <a href="#apercu" class="nav-link" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span>Vue d’ensemble</span></a>
+        <a href="#configuration" class="nav-link"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg><span>Configuration</span></a>
+        <a href="#journaux" class="nav-link"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg><span>Journaux</span></a>
+      </nav>
+      <div class="side-footer">
+        <button id="logout-button" class="button logout-button" type="button" title="Se déconnecter" aria-label="Se déconnecter">
+          <svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg><span>Se déconnecter</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <header class="topbar">
+        <p class="breadcrumb"><span>Console</span><span class="breadcrumb-divider" aria-hidden="true">/</span><span id="breadcrumb">Vue d’ensemble</span></p>
+        <button id="refresh-button" class="button button-quiet" type="button" aria-label="Actualiser les données" title="Actualiser les données">
+          <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span>Actualiser</span>
+        </button>
+      </header>
+
+      <div class="content">
+        <div id="status-message" class="notice notice-error" role="status" hidden></div>
+        <div id="action-message" class="notice" role="status" hidden></div>
+
+        <section id="apercu" class="view" aria-labelledby="overview-title">
+          <div class="view-heading">
+            <h1 id="overview-title" tabindex="-1">Vue d’ensemble</h1>
+            <p>Surveille l’activité du bot et pilote son processus.</p>
+          </div>
+
+          <section class="panel bot-panel" aria-labelledby="bot-title">
+            <div class="bot-header">
+              <span class="bot-mark"><svg class="icon" aria-hidden="true"><use href="#i-bot"/></svg></span>
+              <div class="bot-heading">
+                <p class="eyebrow">Processus Minecraft</p>
+                <h2 id="bot-title">Bot AFK</h2>
+              </div>
+              <span id="bot-state" class="badge" data-tone="neutral"><span class="dot" aria-hidden="true"></span><span id="bot-state-label">État inconnu</span></span>
+            </div>
+            <p id="bot-summary" class="bot-summary muted">En attente des données du processus.</p>
+            <div class="bot-footer">
+              <div class="target">
+                <svg class="icon" aria-hidden="true"><use href="#i-server"/></svg>
+                <div><span class="eyebrow">Serveur cible</span><span id="target-host" class="target-value">—</span></div>
+              </div>
+              <div class="actions" aria-label="Commandes du bot" role="group">
+                <button type="button" class="button button-primary" data-command="start" disabled><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span>Démarrer</span></button>
+                <button type="button" class="button" data-command="restart" disabled><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span>Redémarrer</span></button>
+                <button type="button" class="button button-danger" data-command="stop" disabled><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg><span>Arrêter</span></button>
+              </div>
+            </div>
+          </section>
+
+          <section aria-labelledby="metrics-title">
+            <div class="section-heading"><h2 id="metrics-title">Métriques</h2><span class="muted">Toutes les 5 s</span></div>
+            <dl class="metrics">
+              <div class="panel metric"><dt><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg> Temps d’activité</dt><dd id="metric-uptime">—</dd><dd class="metric-note">Depuis le lancement</dd></div>
+              <div class="panel metric"><dt><svg class="icon" aria-hidden="true"><use href="#i-chip"/></svg> Processus</dt><dd id="metric-pid">—</dd><dd class="metric-note">Identifiant PID</dd></div>
+              <div class="panel metric"><dt><svg class="icon" aria-hidden="true"><use href="#i-memory"/></svg> Mémoire</dt><dd id="metric-rss">—</dd><dd class="metric-note">Tas utilisé : <span id="metric-heap">—</span></dd></div>
+              <div class="panel metric"><dt><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> Reconnexions</dt><dd id="metric-reconnect">—</dd><dd class="metric-note">Tentatives en cours</dd></div>
+            </dl>
+          </section>
+        </section>
+
+        <section id="configuration" class="view" aria-labelledby="config-title" hidden>
+          <div class="view-heading">
+            <h1 id="config-title" tabindex="-1">Configuration</h1>
+            <p>Consulte les paramètres du serveur et du bot.</p>
+          </div>
+          <div class="notice config-note"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><p><strong>Lecture seule.</strong> Lance <code>afk env</code> dans ton terminal pour modifier les paramètres, puis redémarre le bot.</p></div>
+          <div class="config-grid">
+            <section class="panel config-panel" aria-labelledby="server-title">
+              <h2 id="server-title"><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg> Serveur Minecraft</h2>
+              <dl>
+                <div><dt>Hôte</dt><dd data-config="host">—</dd></div>
+                <div><dt>Port</dt><dd data-config="port">—</dd></div>
+                <div><dt>Joueur</dt><dd data-config="username">—</dd></div>
+                <div><dt>Version</dt><dd data-config="version">—</dd></div>
+              </dl>
+            </section>
+            <section class="panel config-panel" aria-labelledby="afk-title">
+              <h2 id="afk-title"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg> Cycle AFK</h2>
+              <dl>
+                <div><dt>Intervalle</dt><dd data-config="afkIntervalMs">—</dd></div>
+                <div><dt>Durée du saut</dt><dd data-config="afkJumpDurationMs">—</dd></div>
+              </dl>
+            </section>
+            <section class="panel config-panel" aria-labelledby="reconnect-title">
+              <h2 id="reconnect-title"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> Reconnexion</h2>
+              <dl>
+                <div><dt>Reconnexion automatique</dt><dd data-config="reconnectEnabled">—</dd></div>
+                <div><dt>Délai initial</dt><dd data-config="reconnectBaseDelayMs">—</dd></div>
+                <div><dt>Délai maximal</dt><dd data-config="reconnectMaxDelayMs">—</dd></div>
+                <div><dt>Tentatives maximales</dt><dd data-config="reconnectMaxAttempts">—</dd></div>
+              </dl>
+            </section>
+          </div>
+        </section>
+
+        <section id="journaux" class="view" aria-labelledby="logs-title" hidden>
+          <div class="view-heading">
+            <h1 id="logs-title" tabindex="-1">Journaux</h1>
+            <p>Consulte les dernières sorties du processus.</p>
+          </div>
+          <section class="panel log-panel" aria-labelledby="console-title">
+            <div class="log-header">
+              <h2 id="console-title"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg> Sortie du bot</h2>
+              <span id="log-count" class="log-count" hidden></span>
+            </div>
+            <p id="log-message" class="log-message" role="status">Chargement des journaux…</p>
+            <p id="log-error" class="log-message log-error" role="alert" hidden></p>
+            <pre id="log-output" aria-label="Lignes du journal" tabindex="0" hidden></pre>
+          </section>
+        </section>
+
+        <footer class="workspace-footer"><span class="footer-label">AFK Bot <span aria-hidden="true">/</span> Console locale</span><span id="last-updated">En attente d’actualisation</span></footer>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

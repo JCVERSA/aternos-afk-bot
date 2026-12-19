@@ -1,21 +1,223 @@
-const mineflayer = require('mineflayer');
+const path = require('node:path');
+const { createHash, randomBytes, timingSafeEqual } = require('node:crypto');
+const express = require('express');
+const home = path.resolve(process.env.AFK_HOME || __dirname);
+require('dotenv').config({ path: path.join(home, '.env') });
 
-const bot = mineflayer.createBot({
-  host: 'YOUR_SERVER_IP', // without port (ex: play.aternos.me)
-  port: 25565, // Default Minecraft port
-  username: 'AFK_Bot' // Bot username
+function integer(key, fallback, min, max) {
+  const value = process.env[key] || String(fallback);
+  const n = Number(value);
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(n) || n < min || n > max) {
+    throw new Error(`${key} doit être un entier entre ${min} et ${max}`);
+  }
+  return n;
+}
+
+const config = {
+  host: process.env.HOST?.trim() || '',
+  port: integer('PORT', 25565, 1, 65535),
+  username: process.env.USERNAME || 'AFK_Bot',
+  version: process.env.VERSION || false,
+  afkIntervalMs: integer('AFK_INTERVAL_MS', 10000, 1, 2147483647),
+  afkJumpDurationMs: integer('AFK_JUMP_DURATION_MS', 500, 1, 2147483647),
+  reconnectEnabled: process.env.RECONNECT_ENABLED !== 'false',
+  reconnectBaseDelayMs: integer('RECONNECT_BASE_DELAY_MS', 5000, 1, 2147483647),
+  reconnectMaxDelayMs: integer('RECONNECT_MAX_DELAY_MS', 60000, 1, 2147483647),
+  reconnectMaxAttempts: integer('RECONNECT_MAX_ATTEMPTS', 0, 0, 2147483647),
+};
+const httpPort = integer('HTTP_PORT', 3000, 1, 65535);
+const configured = Boolean(config.host && config.host !== 'your-server.aternos.me');
+const token = process.env.AFK_TOKEN || '';
+const digest = (value) => createHash('sha256').update(value).digest();
+const tokenDigest = digest(token);
+const lines = [];
+function log(message) {
+  const line = `${new Date().toISOString()} ${String(message).replace(/[\r\n\x1b]/g, ' ').slice(0, 1000)}`;
+  lines.push(line);
+  if (lines.length > 200) lines.shift();
+  console.log(line);
+}
+
+let bot = null;
+let state = 'stopped';
+let desired = false;
+let shuttingDown = false;
+let reconnectAttempts = 0;
+let reconnectTimer, jumpTimer, jumpEndTimer, stopTimer;
+function clearJump() {
+  clearInterval(jumpTimer);
+  clearTimeout(jumpEndTimer);
+}
+function scheduleReconnect() {
+  if (!desired || !config.reconnectEnabled ||
+      (config.reconnectMaxAttempts && reconnectAttempts >= config.reconnectMaxAttempts)) {
+    state = 'disconnected';
+    return;
+  }
+  const delay = Math.min(config.reconnectBaseDelayMs * 1.5 ** reconnectAttempts, config.reconnectMaxDelayMs);
+  reconnectAttempts++;
+  state = 'reconnecting';
+  log(`Reconnexion ${reconnectAttempts} dans ${Math.round(delay)} ms`);
+  reconnectTimer = setTimeout(connect, delay);
+}
+function connect() {
+  if (!desired || bot || shuttingDown) return;
+  state = 'connecting';
+  log(`Connexion de ${config.username} vers ${config.host}:${config.port}`);
+  let current;
+  try {
+    current = require('mineflayer').createBot({
+      host: config.host, port: config.port, username: config.username, version: config.version,
+    });
+  } catch (error) {
+    log(`Connexion impossible : ${error.message}`);
+    scheduleReconnect();
+    return;
+  }
+  bot = current;
+  current.on('spawn', () => {
+    if (bot !== current || state === 'stopping') return;
+    state = 'connected';
+    reconnectAttempts = 0;
+    log('Bot connecté');
+    clearJump();
+    jumpTimer = setInterval(() => {
+      if (!current.entity) return;
+      current.setControlState('jump', true);
+      jumpEndTimer = setTimeout(() => current.setControlState('jump', false), config.afkJumpDurationMs);
+    }, config.afkIntervalMs);
+  });
+  current.on('error', (error) => { if (bot === current) log(`Erreur Minecraft : ${error.message}`); });
+  current.on('kicked', (reason) => { if (bot === current) log(`Expulsé : ${reason}`); });
+  current.once('end', (reason) => {
+    if (bot !== current) return;
+    const wasStopping = state === 'stopping';
+    clearJump();
+    clearTimeout(stopTimer);
+    bot = null;
+    log(`Déconnecté : ${reason}`);
+    if (wasStopping) {
+      state = 'stopped';
+      if (desired) setImmediate(connect);
+    } else {
+      scheduleReconnect();
+    }
+  });
+}
+function stop(restart = false) {
+  desired = restart;
+  clearTimeout(reconnectTimer);
+  clearJump();
+  reconnectAttempts = 0;
+  if (state === 'stopping') return;
+  if (!bot) {
+    state = 'stopped';
+    if (restart) setImmediate(connect);
+    return;
+  }
+  state = 'stopping';
+  const current = bot;
+  stopTimer = setTimeout(() => {
+    if (bot !== current) return;
+    // Do not open a second connection if the old one hasn't ended.
+    desired = false;
+    log('Arrêt en attente : la connexion Minecraft ne répond pas');
+  }, 4000).unref();
+  current.quit('Arrêt demandé');
+}
+
+const app = express();
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  const authorities = [`localhost:${httpPort}`, `127.0.0.1:${httpPort}`];
+  if (httpPort === 80) authorities.push('localhost', '127.0.0.1');
+  if (!authorities.includes(req.get('host'))) return res.sendStatus(403);
+  res.set({
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+  });
+  if (req.method === 'POST' && (req.get('X-AFK-Request') !== '1' || !req.is('application/json'))) {
+    return res.status(403).json({ error: 'Requête refusée' });
+  }
+  next();
+});
+app.use(express.json({ limit: '2kb' }));
+const dashboard = path.join(__dirname, 'dashboard');
+app.get('/favicon.ico', (_req, res) => res.sendStatus(204));
+app.use(express.static(dashboard, { maxAge: 0, cacheControl: false }));
+const health = () => ({ status: 'ok', bot: state, uptimeSeconds: Math.floor(process.uptime()), pid: process.pid });
+app.get('/health', (_req, res) => res.json(health()));
+
+const sessions = new Map();
+const sessionDuration = 8 * 60 * 60 * 1000;
+const cookieOptions = { httpOnly: true, sameSite: 'strict', path: '/' };
+let failedLogins = [];
+app.post('/api/auth/login', (req, res) => {
+  if (token.length < 32) return res.status(503).json({ error: 'Configure AFK_TOKEN (32 caractères minimum), puis relance le panneau.' });
+  const now = Date.now();
+  failedLogins = failedLogins.filter((ts) => now - ts < 60_000);
+  if (failedLogins.length >= 8) return res.status(429).json({ error: 'Trop de tentatives. Réessaie dans une minute.' });
+  if (typeof req.body?.token !== 'string' || !timingSafeEqual(digest(req.body.token), tokenDigest)) {
+    failedLogins.push(now);
+    return res.status(401).json({ error: 'Jeton invalide' });
+  }
+  for (const [id, expiry] of sessions) if (expiry <= now) sessions.delete(id);
+  if (sessions.size >= 64) sessions.delete(sessions.keys().next().value);
+  const id = randomBytes(32).toString('hex');
+  sessions.set(id, now + sessionDuration);
+  res.cookie('afk_session', id, { ...cookieOptions, maxAge: sessionDuration }).json({ ok: true });
+});
+app.use('/api', (req, res, next) => {
+  const id = /(?:^|;\s*)afk_session=([a-f0-9]{64})(?:;|$)/.exec(req.get('cookie') || '')?.[1];
+  if (!id || !(sessions.get(id) > Date.now())) return res.status(401).json({ error: 'Connexion requise' });
+  req.afkSession = id;
+  next();
+});
+app.post('/api/auth/logout', (req, res) => {
+  sessions.delete(req.afkSession);
+  res.clearCookie('afk_session', cookieOptions).json({ ok: true });
+});
+app.get('/api/status', (_req, res) => {
+  const { rss, heapUsed } = process.memoryUsage();
+  res.json({ ...health(), state, rssBytes: rss, heapUsedBytes: heapUsed, reconnectAttempts, configured, config });
+});
+app.get('/api/logs', (_req, res) => res.json({ lines }));
+app.post('/api/bot/:action', (req, res) => {
+  const action = req.params.action;
+  if (!['start', 'stop', 'restart'].includes(action)) return res.sendStatus(404);
+  if (action !== 'stop' && !configured) return res.status(409).json({ error: 'Renseigne HOST dans .env, puis relance le panneau.' });
+  if (shuttingDown || (state === 'stopping' && action !== 'stop')) return res.status(409).json({ error: 'Un arrêt est en cours.' });
+  if (action === 'start') {
+    if (!bot && state !== 'reconnecting') {
+      desired = true;
+      reconnectAttempts = 0;
+      connect();
+    }
+  } else stop(action === 'restart');
+  res.json({ ok: true });
+});
+app.use((error, _req, res, _next) => {
+  const status = error.status === 413 ? 413 : error.status === 400 ? 400 : 500;
+  res.status(status).json({ error: status === 500 ? 'Erreur interne' : 'Corps de requête invalide' });
 });
 
-bot.on('spawn', () => {
-  console.log('Bot has spawned and is now AFK!');
-  // Simple AFK movement loop
-  setInterval(() => {
-    bot.setControlState('jump', true);
-    setTimeout(() => {
-      bot.setControlState('jump', false);
-    }, 500);
-  }, 10000); // Every 10 sec jump
+const server = app.listen(httpPort, '127.0.0.1', () => {
+  log(`Panneau : http://127.0.0.1:${httpPort}`);
+  if (token.length < 32) log('Panneau verrouillé : AFK_TOKEN manquant ou trop court');
+  if (configured && process.env.AFK_AUTOSTART !== 'false') {
+    desired = true;
+    connect();
+  }
 });
-
-bot.on('error', err => console.log('Error:', err));
-bot.on('end', () => console.log('Bot disconnected'));
+server.on('error', (err) => { log(`Impossible de démarrer le panneau : ${err.message}`); process.exitCode = 1; });
+function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  stop();
+  server.close();
+  setTimeout(() => process.exit(1), 5000).unref();
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
