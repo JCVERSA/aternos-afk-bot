@@ -51,6 +51,35 @@ Laisse `VERSION` vide pour détecter le protocole du serveur. Tu peux renseigner
 
 Le transport Bedrock utilise le binaire précompilé RakNet fourni par la dépendance. Il est testé sur **Linux x86-64** ; il n’y a pas de binaire ARM64 fourni. Lance `afk doctor` pour vérifier sa disponibilité. Java n’utilise pas RakNet.
 
+### Chat IA `.ia` (Bedrock 1.20.80 uniquement)
+
+Le chat IA est **désactivé par défaut** et ne s’applique pas à Java. Une fois activé, un joueur autorisé peut écrire `.ia Comment fabriquer un bouclier ?` dans le chat public. Le bot répond dans ce même chat, pas en message privé. Une configuration IA incomplète ou une version non prise en charge ne bloque pas le fonctionnement AFK.
+
+1. Choisis un fournisseur. Le bot n’utilise que celui sélectionné, sans bascule automatique :
+
+   | Fournisseur | `BEDROCK_AI_PROVIDER` | Clé à renseigner | Modèle par défaut |
+   | --- | --- | --- | --- |
+   | [Google Gemini](https://aistudio.google.com/apikey) | `gemini` | `GEMINI_API_KEY` | `gemini-2.5-flash-lite` |
+   | [NVIDIA NIM](https://build.nvidia.com/) | `nvidia` | `NVIDIA_API_KEY` | `meta/llama-3.1-8b-instruct` |
+
+   Vérifie le quota, la disponibilité du modèle et les conditions de traitement des données chez le fournisseur. Les offres gratuites ou de prototypage ne garantissent pas un accès illimité. Si tu changes de fournisseur après avoir fixé un modèle personnalisé, lance `afk env unset BEDROCK_AI_MODEL` pour revenir au modèle par défaut.
+2. Sur ton VPS, lance `afk env` sans argument, choisis la clé du fournisseur et saisis-la dans le menu : la saisie est masquée. Ne mets pas la clé directement dans une commande ni dans un message. Garde `.env` privé (`chmod 600 .env`).
+3. Règle le fournisseur et les pseudos autorisés, puis active le chat :
+
+   ```bash
+   afk env set BEDROCK_AI_PROVIDER gemini   # ou nvidia
+   afk env set BEDROCK_AI_PLAYERS 'Alice,Bob' # remplace ces pseudos
+   afk env set BEDROCK_AI_ENABLED true
+   afk restart
+   afk status
+   ```
+
+   Pour ouvrir l’accès à tous, règle `BEDROCK_AI_ALLOW_ALL=true` explicitement. Sur un serveur `online-mode=false`, une liste par pseudo **ne vérifie pas l’identité** des joueurs : réserve ce mode à un serveur de confiance. Pour changer la consigne Minecraft en français, règle `BEDROCK_AI_PROMPT` via `afk env`. Après chaque modification, lance `afk restart`.
+
+Le bot envoie une seule réponse de **180 caractères maximum**, espace ses réponses d’au moins **15 secondes** et accepte au plus **3 questions par minute** pour tout le serveur. Les demandes hors limite sont ignorées. En cas de quota atteint ou d’échec du fournisseur, le bot envoie un message neutre, sans retenter. Il n’exécute aucune commande Minecraft et bloque les réponses qui commencent par `/`.
+
+Préviens les joueurs : le fournisseur choisi reçoit la question acceptée et jusqu’à **5 échanges précédents du même joueur**. Le bot conserve cet historique en mémoire vive seulement, pendant **30 minutes d’inactivité** au maximum ou jusqu’au redémarrage du processus. Les conversations et les clés ne sont pas journalisées par le bot ; le panneau (rubrique **Configuration**) et `afk status` n’affichent que l’état du chat IA et son fournisseur.
+
 ## Accéder au panneau sur un VPS avec Cloudflare Tunnel
 
 Lance `afk start` sur le VPS. Le panneau n’a pas besoin d’interface graphique : ton navigateur se connectera au tunnel, et `cloudflared`, lancé sur le même VPS, joindra le panneau en local. **N’ouvre pas le port `3000` dans le pare-feu.** Avant de publier la route, protège le sous-domaine entier avec **Cloudflare Access** et limite l’accès aux comptes autorisés. Garde le jeton `AFK_TOKEN` pour te connecter au panneau.

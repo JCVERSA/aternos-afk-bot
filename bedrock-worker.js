@@ -1,4 +1,4 @@
-const { parentPort, workerData: { config, home } } = require('node:worker_threads');
+const { parentPort, workerData: { config, home, chat } } = require('node:worker_threads');
 const { loadProtocol } = require('./bedrock-runtime');
 
 let client;
@@ -22,7 +22,20 @@ function finish(message, permanent = false, graceful = false) {
   setTimeout(() => process.exit(0), 2000).unref();
 }
 
-parentPort.on('message', () => finish('Arrêt demandé', false, true));
+parentPort.on('message', (message) => {
+  if (message?.type === 'say') {
+    if (!finished && client && client.status >= 3 && typeof message.message === 'string') {
+      try {
+        client.queue('text', {
+          type: 'chat', needs_translation: false, source_name: client.profile?.name || config.username || 'AFK_Bot',
+          message: message.message, xuid: '', platform_chat_id: '',
+        });
+      } catch {}
+    }
+    return;
+  }
+  finish('Arrêt demandé', false, true);
+});
 
 function resolveVersion(Versions, minProtocol, requestedVersion, advertisedProtocol) {
   const raw = typeof requestedVersion === 'string' ? requestedVersion.trim() : '';
@@ -193,9 +206,19 @@ async function connect() {
   client.once('spawn', () => {
     if (finished) return;
     clearTimeout(timeout);
+    const chatActive = Boolean(chat && resolvedVersion === '1.20.80');
+    if (chatActive) {
+      client.on('text', (packet) => {
+        if (finished || packet?.type !== 'chat' || typeof packet.source_name !== 'string' || typeof packet.message !== 'string') return;
+        const self = String(client.profile?.name || config.username || '').trim().toLowerCase();
+        if (packet.source_name.trim().toLowerCase() === self) return;
+        parentPort.postMessage({ type: 'chat', player: packet.source_name, message: packet.message });
+      });
+    }
     parentPort.postMessage({
       type: 'spawn',
       version: resolvedVersion,
+      chatUnsupported: Boolean(chat && !chatActive),
     });
   });
 

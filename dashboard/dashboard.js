@@ -18,6 +18,14 @@ const states = new Map([
   ["stopping", ["Arrêt…", "warn", "Le processus du bot est en cours d’arrêt.", true]],
   ["disconnected", ["Déconnecté", "bad", "Le bot n’est plus connecté au serveur."]]
 ]);
+const aiStates = new Map([
+  ["enabled", "Activé"],
+  ["disabled", "Désactivé"],
+  ["waiting", "En attente de connexion Bedrock"],
+  ["misconfigured", "Configuration incomplète ou invalide"],
+  ["unsupported", "Version non prise en charge (Bedrock 1.20.80 uniquement)"]
+]);
+const aiProviders = new Map([["gemini", "Gemini"], ["nvidia", "NVIDIA NIM"]]);
 const commands = {
   start: ["Démarrage…", "Démarrage demandé."],
   stop: ["Arrêt…", "Arrêt demandé."],
@@ -84,6 +92,8 @@ function configValue(key, value, hasConfig) {
   if (key === "version") return value || "Détection automatique";
   if (key === "edition") return value === "bedrock" ? "Bedrock" : "Java";
   if (key === "bedrockAuth") return value === "offline" ? "Hors ligne" : "Compte Microsoft";
+  if (key === "aiState") return aiStates.get(value) ?? dash;
+  if (key === "aiProvider") return aiProviders.get(value) ?? dash;
   if (key === "reconnectEnabled" && typeof value === "boolean") return value ? "Activée" : "Désactivée";
   if (key === "reconnectMaxAttempts" && value === 0) return "Illimitées";
   if (/Ms$/.test(key) && Number.isFinite(value)) return `${numbers.format(value)} ms`;
@@ -117,6 +127,7 @@ function renderStatus() {
     : status?.lastError || (state === "connected" && config?.edition === "bedrock" ? "Le bot est connecté au serveur Bedrock." : summary);
   const bedrock = config?.edition === "bedrock";
   byId("bedrock-auth").hidden = !bedrock;
+  byId("bedrock-ai").hidden = !bedrock;
   byId("configured-player").hidden = bedrock && config.bedrockAuth === "microsoft";
   byId("bedrock-afk-note").hidden = !bedrock;
   byId("java-afk-settings").hidden = bedrock;

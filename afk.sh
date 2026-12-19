@@ -47,6 +47,14 @@ ENV_KEYS=(
   "USERNAME|Nom du bot in-game (Java et Bedrock offline ; défaut AFK_Bot)"
   "VERSION|Version Minecraft (vide = détection auto recommandée)"
   "BEDROCK_AUTH|Auth Bedrock : microsoft (défaut) ou offline (serveur online-mode=false)"
+  "BEDROCK_AI_ENABLED|Chat IA .ia (Bedrock 1.20.80, false par défaut)"
+  "BEDROCK_AI_PROVIDER|Fournisseur IA : gemini (défaut) ou nvidia"
+  "BEDROCK_AI_MODEL|Modèle IA (vide = modèle par défaut du fournisseur)"
+  "BEDROCK_AI_PLAYERS|Joueurs autorisés, séparés par des virgules"
+  "BEDROCK_AI_ALLOW_ALL|Autoriser tous les joueurs (true/false, défaut false)"
+  "BEDROCK_AI_PROMPT|Consigne personnalisée (vide = consigne Minecraft en français)"
+  "GEMINI_API_KEY|Clé API Gemini (saisis-la dans le menu afk env)"
+  "NVIDIA_API_KEY|Clé API NVIDIA NIM (saisis-la dans le menu afk env)"
   "AFK_INTERVAL_MS|Intervalle entre sauts en ms — Java uniquement (défaut 10000)"
   "AFK_JUMP_DURATION_MS|Durée du saut en ms — Java uniquement (défaut 500)"
   "RECONNECT_ENABLED|Reconnexion auto (true/false, défaut true)"
@@ -73,13 +81,20 @@ env_value() {
   printf '%s' "${v}"
 }
 
+is_ai_api_key() {
+  [[ "$1" == GEMINI_API_KEY || "$1" == NVIDIA_API_KEY ]]
+}
+
 env_masked() {
   local v; v="$(env_value "$1")"
   [ -z "${v}" ] && { printf "${C_DIM}(non réglée)${C_RESET}"; return 0; }
-  case " AFK_TOKEN PASSWORD " in
-    *" $1 "*) printf "••••••••${C_DIM}(%s caractères)${C_RESET}" "${#v}"; return 0 ;;
-  esac
-  printf '%s' "${v}"
+  if is_ai_api_key "$1"; then
+    printf '••••••••'
+  elif [[ "$1" == AFK_TOKEN || "$1" == PASSWORD ]]; then
+    printf "••••••••${C_DIM}(%s caractères)${C_RESET}" "${#v}"
+  else
+    printf '%s' "${v}"
+  fi
 }
 
 env_trim() {
@@ -250,6 +265,23 @@ cmd_status() {
       uptime="$(printf '%s' "${health}" | sed -n 's/.*"uptimeSeconds":\([0-9]*\).*/\1/p')"
       printf " panneau    : ${C_GREEN}http://127.0.0.1:%s${C_RESET} — bot ${C_BOLD}%s${C_RESET} (uptime %s min)\n" \
         "${port}" "${state:-?}" "$(( ${uptime:-0} / 60 ))"
+      if [ "${active_edition}" = bedrock ]; then
+        local ai_state ai_provider
+        case "$(printf '%s' "${health}" | sed -n 's/.*"aiState":"\([^"]*\)".*/\1/p')" in
+          enabled) ai_state='activé' ;;
+          disabled) ai_state='désactivé' ;;
+          waiting) ai_state='en attente de connexion Bedrock' ;;
+          misconfigured) ai_state='configuration IA incomplète ou invalide' ;;
+          unsupported) ai_state='version non prise en charge (Bedrock 1.20.80 uniquement)' ;;
+          *) ai_state='état inconnu' ;;
+        esac
+        case "$(printf '%s' "${health}" | sed -n 's/.*"aiProvider":"\([^"]*\)".*/\1/p')" in
+          gemini) ai_provider=' · Gemini' ;;
+          nvidia) ai_provider=' · NVIDIA NIM' ;;
+          *) ai_provider='' ;;
+        esac
+        printf ' chat IA    : %s%s\n' "${ai_state}" "${ai_provider}"
+      fi
     else
       printf " panneau    : ${C_RED}injoignable sur 127.0.0.1:%s${C_RESET}\n" "${port}"
     fi
@@ -307,7 +339,7 @@ cmd_env() {
     get)
       [ $# -ge 2 ] || die "Usage : ${0##*/} env get CLE"
       is_allowed_key "$2" || die "Clé non autorisée : $2"
-      env_value "$2"
+      if is_ai_api_key "$2"; then env_masked "$2"; else env_value "$2"; fi
       printf '\n'
       ;;
     unset)
@@ -342,7 +374,7 @@ cmd_env() {
         done
         [ -n "${chosen}" ] || { warn "Choix invalide"; continue; }
         local val=""
-        if [ "${chosen}" = "AFK_TOKEN" ]; then
+        if [ "${chosen}" = "AFK_TOKEN" ] || is_ai_api_key "${chosen}"; then
           read -r -s -p "Valeur pour ${chosen} (vide = supprimer) : " val || break
           echo
         else
