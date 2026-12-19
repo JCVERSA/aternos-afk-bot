@@ -3,14 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#11151a">
+  <meta name="theme-color" content="#050a15">
   <title>AFK Bot — Console Aternos</title>
   <link rel="stylesheet" href="/dashboard.css">
+  <script src="/atmosphere.js" defer></script>
   <script src="/liquid-glass.js" defer></script>
   <script src="/mascots.js" defer></script>
   <script src="/dashboard.js" defer></script>
 </head>
 <body>
+  <div class="atmosphere" aria-hidden="true">
+    <div class="atmosphere-static"></div>
+    <canvas id="atmosphere-canvas" hidden></canvas>
+  </div>
+
   <!-- Phosphor Duotone (Iconify: ph). See PHOSPHOR-LICENSE.txt. -->
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="i-overview" viewBox="0 0 256 256"><path d="M112 56v48a8 8 0 0 1-8 8H56a8 8 0 0 1-8-8V56a8 8 0 0 1 8-8h48a8 8 0 0 1 8 8m88-8h-48a8 8 0 0 0-8 8v48a8 8 0 0 0 8 8h48a8 8 0 0 0 8-8V56a8 8 0 0 0-8-8m-96 96H56a8 8 0 0 0-8 8v48a8 8 0 0 0 8 8h48a8 8 0 0 0 8-8v-48a8 8 0 0 0-8-8m96 0h-48a8 8 0 0 0-8 8v48a8 8 0 0 0 8 8h48a8 8 0 0 0 8-8v-48a8 8 0 0 0-8-8" opacity=".2"/><path d="M200 136h-48a16 16 0 0 0-16 16v48a16 16 0 0 0 16 16h48a16 16 0 0 0 16-16v-48a16 16 0 0 0-16-16m0 64h-48v-48h48zM104 40H56a16 16 0 0 0-16 16v48a16 16 0 0 0 16 16h48a16 16 0 0 0 16-16V56a16 16 0 0 0-16-16m0 64H56V56h48zm96-64h-48a16 16 0 0 0-16 16v48a16 16 0 0 0 16 16h48a16 16 0 0 0 16-16V56a16 16 0 0 0-16-16m0 64h-48V56h48zm-96 32H56a16 16 0 0 0-16 16v48a16 16 0 0 0 16 16h48a16 16 0 0 0 16-16v-48a16 16 0 0 0-16-16m0 64H56v-48h48z"/></symbol>
@@ -31,22 +37,26 @@
 
   <main id="auth-screen" class="auth-screen" aria-labelledby="login-title">
     <section class="auth-card liquid-glass">
-      <div class="brand"><span class="brand-mark"><img class="brand-mascot" src="/mascots/01_teacup.webp" alt="" width="34" height="34"></span><span>AFK Bot<small>Aternos</small></span></div>
-      <h1 id="login-title">Connexion</h1>
-      <p id="session-check" class="muted" role="status">Vérification de la session…</p>
-      <button id="retry-session" class="button" type="button" hidden>Réessayer</button>
-      <form id="login-form" method="post" action="/" hidden>
-        <label for="token-input">Jeton d’accès <code>AFK_TOKEN</code></label>
-        <input id="token-input" type="password" autocomplete="current-password" aria-describedby="login-error" required>
-        <p id="login-error" class="feedback" role="status"></p>
-        <button id="login-button" class="button primary" type="submit"><span class="spinner" aria-hidden="true" hidden></span>Se connecter</button>
-      </form>
-      <noscript><p>Active JavaScript pour utiliser la console.</p></noscript>
+      <div class="auth-core">
+        <div class="brand"><span class="brand-mark"><img class="brand-mascot" src="/mascots/01_teacup.webp" alt="" width="34" height="34"></span><span>AFK Bot<small>Aternos</small></span></div>
+        <p class="eyebrow view-index">Console locale</p>
+        <h1 id="login-title">Connexion</h1>
+        <p class="auth-intro muted">Accède à la console de ton bot Minecraft.</p>
+        <p id="session-check" class="muted" role="status">Vérification de la session…</p>
+        <button id="retry-session" class="button" type="button" hidden>Réessayer</button>
+        <form id="login-form" method="post" action="/" hidden>
+          <label for="token-input">Jeton d’accès <code>AFK_TOKEN</code></label>
+          <input id="token-input" type="password" autocomplete="current-password" aria-describedby="login-error" required>
+          <p id="login-error" class="feedback" role="status"></p>
+          <button id="login-button" class="button primary" type="submit"><span class="spinner" aria-hidden="true" hidden></span>Se connecter</button>
+        </form>
+        <noscript><p>Active JavaScript pour utiliser la console.</p></noscript>
+      </div>
     </section>
   </main>
 
   <div id="dashboard" class="app" hidden>
-    <aside class="sidebar">
+    <header class="floating-nav liquid-glass">
       <div class="brand">
         <button id="brand-mascot" class="brand-mark" type="button" aria-label="Changer de mascotte" title="Changer de mascotte"><img class="brand-mascot" src="/mascots/01_teacup.webp" alt="" width="34" height="34"></button>
         <a class="brand-link" href="#apercu"><span>AFK Bot<small>Aternos</small></span></a>
@@ -57,69 +67,73 @@
         <a href="#configuration" class="nav-link"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span>Configuration</span></a>
         <a href="#journaux" class="nav-link"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg><span>Journaux</span></a>
       </nav>
-      <div class="side-footer">
+      <div class="nav-actions">
+        <span id="last-updated" class="muted numeric">En attente d’actualisation</span>
+        <button id="refresh-button" class="button quiet icon-button" type="button" aria-label="Actualiser les données" title="Actualiser les données"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
         <button id="logout-button" class="button quiet has-icon" type="button" aria-label="Se déconnecter" title="Se déconnecter"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg><span>Se déconnecter</span></button>
       </div>
-    </aside>
+    </header>
 
     <main class="workspace">
-      <header class="topbar">
-        <span>Console locale</span>
-        <div class="refresh-group">
-          <span id="last-updated" class="muted numeric">En attente d’actualisation</span>
-          <button id="refresh-button" class="button quiet icon-button" type="button" aria-label="Actualiser les données" title="Actualiser les données"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
-        </div>
-      </header>
-
       <div class="content">
         <p id="status-message" class="notice" data-tone="bad" role="status" hidden></p>
         <p id="session-message" class="notice" data-tone="bad" role="status" hidden></p>
 
         <section id="apercu" aria-labelledby="overview-title">
-          <h1 id="overview-title" tabindex="-1">Vue d’ensemble</h1>
-          <section id="bot-panel" class="bot-panel liquid-glass" aria-labelledby="bot-title" data-tone="neutral">
-            <div class="bot-head">
-              <div>
-                <h2 id="bot-title" class="eyebrow muted">Connexion Minecraft</h2>
-                <div class="bot-state">
-                  <span class="state-symbol"><svg class="icon" aria-hidden="true"><use id="state-icon" href="#i-off"/></svg></span>
-                  <span id="bot-state-label" role="status">Chargement…</span>
+          <header class="view-header">
+            <p class="eyebrow view-index">01 · Console locale</p>
+            <h1 id="overview-title" tabindex="-1">Vue d’ensemble</h1>
+          </header>
+          <div class="overview-grid">
+            <div class="bot-shell">
+              <section id="bot-panel" class="bot-panel liquid-glass" aria-labelledby="bot-title" data-tone="neutral">
+                <div class="bot-head">
+                  <div>
+                    <h2 id="bot-title" class="eyebrow muted">Connexion Minecraft</h2>
+                    <div class="bot-state">
+                      <span class="state-symbol"><svg class="icon" aria-hidden="true"><use id="state-icon" href="#i-off"/></svg></span>
+                      <span id="bot-state-label" role="status">Chargement…</span>
+                    </div>
+                  </div>
                 </div>
-              </div>
-              <div class="actions" aria-label="Commandes du bot" role="group">
-                <button type="button" class="button primary has-icon" data-command="start" disabled><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Démarrer</button>
-                <button type="button" class="button primary has-icon" data-command="restart" hidden disabled><svg class="icon" aria-hidden="true"><use href="#i-restart"/></svg>Redémarrer</button>
-                <button type="button" class="button quiet danger has-icon" data-command="stop" hidden disabled><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg>Arrêter</button>
-              </div>
+                <div class="connection">
+                  <div class="endpoint"><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg><div><span class="muted">Processus du bot</span><strong id="target-pid" class="mono">—</strong></div></div>
+                  <div class="connection-track" aria-hidden="true"><span class="connection-marker"></span><span class="connection-signal"></span></div>
+                  <div class="endpoint"><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg><div><span id="target-edition" class="muted">Serveur Minecraft</span><strong id="target-host" class="mono">—</strong></div></div>
+                </div>
+                <div class="bot-foot">
+                  <p id="bot-summary" class="muted">En attente des données du bot.</p>
+                  <a id="setup-link" href="#configuration" hidden>Renseigner le serveur</a>
+                  <p id="action-message" class="feedback" role="status" hidden></p>
+                </div>
+                <div class="actions command-deck" aria-label="Commandes du bot" role="group">
+                  <button type="button" class="button primary has-icon" data-command="start" disabled><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Démarrer</button>
+                  <button type="button" class="button primary has-icon" data-command="restart" hidden disabled><svg class="icon" aria-hidden="true"><use href="#i-restart"/></svg>Redémarrer</button>
+                  <button type="button" class="button quiet danger has-icon" data-command="stop" hidden disabled><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg>Arrêter</button>
+                </div>
+              </section>
             </div>
-            <div class="connection">
-              <div class="endpoint"><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg><div><span class="muted">Processus du bot</span><strong id="target-pid" class="mono">—</strong></div></div>
-              <div class="connection-track" aria-hidden="true"><span class="connection-marker"></span><span class="connection-signal"></span></div>
-              <div class="endpoint"><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg><div><span id="target-edition" class="muted">Serveur Minecraft</span><strong id="target-host" class="mono">—</strong></div></div>
-            </div>
-            <div class="bot-foot">
-              <p id="bot-summary" class="muted">En attente des données du bot.</p>
-              <a id="setup-link" href="#configuration" hidden>Renseigner le serveur</a>
-              <p id="action-message" class="feedback" role="status" hidden></p>
-            </div>
-          </section>
 
-          <section class="metrics-section" aria-labelledby="metrics-title">
-            <div class="section-heading"><h2 id="metrics-title">Métriques du processus</h2><span class="muted">Toutes les 5 s</span></div>
-            <dl class="metrics liquid-glass">
-              <div class="metric"><dt>Temps d’activité</dt><dd id="metric-uptime">—</dd><dd class="metric-note">Depuis le lancement</dd></div>
-              <div class="metric"><dt>Mémoire résidente</dt><dd id="metric-rss">—</dd><dd class="metric-note">Mémoire totale du processus</dd></div>
-              <div class="metric"><dt>Tas JavaScript</dt><dd id="metric-heap">—</dd><dd class="metric-note">Mémoire des objets JS</dd></div>
-              <div class="metric"><dt>Reconnexions</dt><dd id="metric-reconnect">—</dd><dd class="metric-note">Tentatives en cours</dd></div>
-            </dl>
-          </section>
+            <section class="metrics-section" aria-labelledby="metrics-title">
+              <div class="section-heading"><h2 id="metrics-title" class="eyebrow muted">Métriques du processus</h2><span class="muted">Toutes les 5 s</span></div>
+              <dl class="metrics">
+                <div class="metric metric-primary"><dt>Temps d’activité</dt><dd id="metric-uptime">—</dd><dd class="metric-note">Depuis le lancement</dd></div>
+                <div class="metric metric-primary"><dt>Mémoire résidente</dt><dd id="metric-rss">—</dd><dd class="metric-note">Mémoire totale du processus</dd></div>
+                <div class="metric metric-secondary"><dt>Tas JavaScript</dt><dd id="metric-heap">—</dd><dd class="metric-note">Mémoire des objets JS</dd></div>
+                <div class="metric metric-secondary"><dt>Reconnexions</dt><dd id="metric-reconnect">—</dd><dd class="metric-note">Tentatives en cours</dd></div>
+              </dl>
+            </section>
+          </div>
         </section>
 
         <section id="configuration" aria-labelledby="config-title" hidden>
-          <h1 id="config-title" tabindex="-1">Configuration</h1>
+          <header class="view-header">
+            <p class="eyebrow view-index">02 · Paramètres</p>
+            <h1 id="config-title" tabindex="-1">Configuration</h1>
+          </header>
           <div class="settings-layout">
             <section class="settings-editor" aria-labelledby="editor-title">
-              <h2 id="editor-title">Paramètres <code>.env</code></h2>
+              <h2 id="editor-title" class="section-label">Paramètres <code>.env</code></h2>
               <p class="muted">Redémarre le panneau avec <code>afk restart</code> après l’enregistrement pour appliquer les changements.</p>
               <p id="env-status" class="notice" role="status">Chargement des paramètres…</p>
               <button id="env-retry" class="button" type="button" hidden>Réessayer</button>
@@ -135,8 +149,8 @@
               </form>
             </section>
 
-            <section class="runtime liquid-glass" aria-labelledby="runtime-title">
-              <h2 id="runtime-title">Configuration active</h2>
+            <aside class="runtime" aria-labelledby="runtime-title">
+              <h2 id="runtime-title" class="section-label">Configuration active</h2>
               <div class="runtime-group">
                 <h3>Serveur Minecraft</h3>
                 <dl>
@@ -171,12 +185,15 @@
                   <div><dt>Tentatives maximales</dt><dd data-config="reconnectMaxAttempts">—</dd></div>
                 </dl>
               </div>
-            </section>
+            </aside>
           </div>
         </section>
 
         <section id="journaux" aria-labelledby="logs-title" hidden>
-          <h1 id="logs-title" tabindex="-1">Journaux</h1>
+          <header class="view-header">
+            <p class="eyebrow view-index">03 · Processus</p>
+            <h1 id="logs-title" tabindex="-1">Journaux</h1>
+          </header>
           <section class="panel log-panel" aria-labelledby="console-title">
             <div class="log-header">
               <h2 id="console-title"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>Sortie du processus</h2>
