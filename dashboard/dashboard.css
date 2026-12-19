@@ -297,6 +297,7 @@ input[aria-invalid="true"] { border-color: var(--bad); }
   border-radius: 50%;
   animation: spin var(--spin) linear infinite;
 }
+#refresh-button[aria-busy="true"] .icon { animation: spin var(--spin) linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }
 
 /* --- Brand + Clickable 130-Mascot Mark --- */
@@ -371,6 +372,10 @@ button.brand-mark:active { transform: scale(0.92); transition-duration: 90ms; }
 #retry-session { margin-top: 16px; }
 
 /* --- App Shell: Floating Detached Top Navigation Bar --- */
+@media (min-width: 721px) {
+  /* Keep the rail still when switching between short and scrollable views. */
+  :root:has(.app:not([hidden])) { scrollbar-gutter: stable; }
+}
 .app {
   position: relative;
   z-index: 1;
@@ -393,6 +398,7 @@ button.brand-mark:active { transform: scale(0.92); transition-duration: 90ms; }
   gap: 14px;
 }
 .side-nav {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-self: center;
@@ -403,6 +409,7 @@ button.brand-mark:active { transform: scale(0.92); transition-duration: 90ms; }
   border: 1px solid rgba(214, 235, 255, 0.08);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
+.side-nav > .nav-link { z-index: 1; }
 .nav-link {
   min-width: 0;
   padding: 0 15px;
@@ -744,6 +751,88 @@ button.brand-mark:active { transform: scale(0.92); transition-duration: 90ms; }
   -webkit-mask-image: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.72) 10px, black 20px);
 }
 
+/* --- Liquid Glass Motion Layer (Dimillian SwiftUI guide adaptations) --- */
+/* Shared morphing navigation capsule: one piece of glass glides between tabs. */
+.glass-selection {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: var(--pill);
+  pointer-events: none;
+  transform-origin: 0 0;
+  background:
+    radial-gradient(115% 145% at 22% 0%, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 46%),
+    linear-gradient(180deg, rgba(126, 222, 254, 0.22), rgba(102, 212, 245, 0.09));
+  border: 1px solid rgba(148, 229, 255, 0.36);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    0 6px 18px rgba(2, 10, 24, 0.34),
+    0 0 22px rgba(102, 212, 245, 0.12);
+}
+.glass-selection::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 85% at 50% -25%, rgba(255, 255, 255, 0.34), transparent 70%),
+    radial-gradient(42% 62% at 85% 110%, rgba(102, 212, 245, 0.16), transparent 76%);
+}
+.side-nav.has-glass-selection .nav-link[aria-current] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--ink);
+}
+
+/* Interactive glass controls: pointer-tracked specular highlight. */
+.glass-interactive {
+  position: relative;
+  isolation: isolate;
+}
+.glass-sheen {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms var(--ease-expo);
+}
+@media (hover: hover) and (pointer: fine) {
+  .glass-interactive:not(:disabled):hover > .glass-sheen { opacity: 0.72; }
+}
+.glass-interactive:not(:disabled):active > .glass-sheen { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .glass-interactive:not(:disabled):active > .glass-sheen { transition-duration: 75ms; }
+}
+.glass-interactive:disabled > .glass-sheen { transition: none; }
+.glass-specular {
+  position: absolute;
+  top: calc(50% - 42px);
+  left: calc(50% - 42px);
+  width: 84px;
+  height: 84px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.42), rgba(134, 224, 252, 0.18) 44%, transparent 70%);
+}
+.button.glass-button:not(:disabled) {
+  border-color: rgba(214, 235, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+/* Only the heading settles in: content, focus, and sticky tools are immediate. */
+.content > section:not([hidden]) > .view-header {
+  animation: view-arrive 180ms var(--ease-expo);
+}
+@keyframes view-arrive {
+  from { transform: translateY(3px); opacity: 0.82; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
 /* --- Desktop Hover Physics (compositor opacity/transform only) --- */
 @media (hover: hover) and (pointer: fine) {
   .button:not(:disabled, .quiet, .primary, :active):hover { background: #172745; }
@@ -867,6 +956,7 @@ button.brand-mark:active { transform: scale(0.92); transition-duration: 90ms; }
     border-color: var(--control-edge);
     box-shadow: none;
   }
+  .button.glass-button:not(:disabled) { border-color: var(--control-edge); box-shadow: none; }
   input, select {
     background: var(--field);
     border-color: var(--control-edge);
@@ -874,15 +964,23 @@ button.brand-mark:active { transform: scale(0.92); transition-duration: 90ms; }
   }
 }
 
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .glass-sheen { display: none; }
+}
+@media (forced-colors: active) {
+  .nav-link[aria-current] { border-color: Highlight; }
+}
+
 /* --- Accessibility: Reduced Motion --- */
 @media (prefers-reduced-motion: reduce) {
-  .button, .button::after, .nav-link, button.brand-mark { transition: none; }
+  .button, .button::after, .nav-link, button.brand-mark, .glass-sheen { transition: none; }
+  .content > section:not([hidden]) > .view-header { animation: none; }
   .button:not(:disabled):active,
   .button.primary:not(:disabled, :active):hover,
   .nav-link:active,
   button.brand-mark:active,
   button.brand-mark:not(:active):hover,
   .auth-card .primary:not(:disabled):active { transform: none; }
-  .spinner { animation: none; }
+  .spinner, #refresh-button[aria-busy="true"] .icon { animation: none; }
   .connection-signal[data-motion] { animation: none; opacity: 1; transform: var(--spark-center); }
 }

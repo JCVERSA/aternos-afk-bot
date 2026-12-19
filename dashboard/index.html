@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/dashboard.css">
   <script src="/atmosphere.js" defer></script>
   <script src="/liquid-glass.js" defer></script>
+  <script src="/glass-motion.js" defer></script>
   <script src="/mascots.js" defer></script>
   <script src="/dashboard.js" defer></script>
 </head>
@@ -43,12 +44,12 @@
         <h1 id="login-title">Connexion</h1>
         <p class="auth-intro muted">Accède à la console de ton bot Minecraft.</p>
         <p id="session-check" class="muted" role="status">Vérification de la session…</p>
-        <button id="retry-session" class="button" type="button" hidden>Réessayer</button>
+        <button id="retry-session" class="button glass-button glass-interactive" type="button" hidden>Réessayer</button>
         <form id="login-form" method="post" action="/" hidden>
           <label for="token-input">Jeton d’accès <code>AFK_TOKEN</code></label>
           <input id="token-input" type="password" autocomplete="current-password" aria-describedby="login-error" required>
           <p id="login-error" class="feedback" role="status"></p>
-          <button id="login-button" class="button primary" type="submit"><span class="spinner" aria-hidden="true" hidden></span>Se connecter</button>
+          <button id="login-button" class="button primary glass-interactive" type="submit"><span class="spinner" aria-hidden="true" hidden></span>Se connecter</button>
         </form>
         <noscript><p>Active JavaScript pour utiliser la console.</p></noscript>
       </div>
@@ -58,19 +59,20 @@
   <div id="dashboard" class="app" hidden>
     <header class="floating-nav liquid-glass">
       <div class="brand">
-        <button id="brand-mascot" class="brand-mark" type="button" aria-label="Changer de mascotte" title="Changer de mascotte"><img class="brand-mascot" src="/mascots/01_teacup.webp" alt="" width="34" height="34"></button>
+        <button id="brand-mascot" class="brand-mark glass-interactive" type="button" aria-label="Changer de mascotte" title="Changer de mascotte"><img class="brand-mascot" src="/mascots/01_teacup.webp" alt="" width="34" height="34"></button>
         <a class="brand-link" href="#apercu"><span>AFK Bot<small>Aternos</small></span></a>
         <span id="mascot-status" class="visually-hidden" role="status"></span>
       </div>
       <nav class="side-nav" aria-label="Navigation principale">
-        <a href="#apercu" class="nav-link" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-overview"/></svg><span>Vue d’ensemble</span></a>
-        <a href="#configuration" class="nav-link"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span>Configuration</span></a>
-        <a href="#journaux" class="nav-link"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg><span>Journaux</span></a>
+        <span class="glass-selection" aria-hidden="true" hidden></span>
+        <a href="#apercu" class="nav-link glass-interactive" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-overview"/></svg><span>Vue d’ensemble</span></a>
+        <a href="#configuration" class="nav-link glass-interactive"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span>Configuration</span></a>
+        <a href="#journaux" class="nav-link glass-interactive"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg><span>Journaux</span></a>
       </nav>
       <div class="nav-actions">
         <span id="last-updated" class="muted numeric">En attente d’actualisation</span>
-        <button id="refresh-button" class="button quiet icon-button" type="button" aria-label="Actualiser les données" title="Actualiser les données"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
-        <button id="logout-button" class="button quiet has-icon" type="button" aria-label="Se déconnecter" title="Se déconnecter"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg><span>Se déconnecter</span></button>
+        <button id="refresh-button" class="button quiet glass-button icon-button glass-interactive" type="button" aria-label="Actualiser les données" title="Actualiser les données"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+        <button id="logout-button" class="button quiet glass-button has-icon glass-interactive" type="button" aria-label="Se déconnecter" title="Se déconnecter"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg><span>Se déconnecter</span></button>
       </div>
     </header>
 
@@ -107,9 +109,9 @@
                   <p id="action-message" class="feedback" role="status" hidden></p>
                 </div>
                 <div class="actions command-deck" aria-label="Commandes du bot" role="group">
-                  <button type="button" class="button primary has-icon" data-command="start" disabled><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Démarrer</button>
-                  <button type="button" class="button primary has-icon" data-command="restart" hidden disabled><svg class="icon" aria-hidden="true"><use href="#i-restart"/></svg>Redémarrer</button>
-                  <button type="button" class="button quiet danger has-icon" data-command="stop" hidden disabled><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg>Arrêter</button>
+                  <button type="button" class="button primary has-icon glass-interactive" data-command="start" disabled><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Démarrer</button>
+                  <button type="button" class="button primary has-icon glass-interactive" data-command="restart" hidden disabled><svg class="icon" aria-hidden="true"><use href="#i-restart"/></svg>Redémarrer</button>
+                  <button type="button" class="button quiet glass-button danger has-icon glass-interactive" data-command="stop" hidden disabled><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg>Arrêter</button>
                 </div>
               </section>
             </div>
@@ -136,13 +138,13 @@
               <h2 id="editor-title" class="section-label">Paramètres <code>.env</code></h2>
               <p class="muted">Redémarre le panneau avec <code>afk restart</code> après l’enregistrement pour appliquer les changements.</p>
               <p id="env-status" class="notice" role="status">Chargement des paramètres…</p>
-              <button id="env-retry" class="button" type="button" hidden>Réessayer</button>
+              <button id="env-retry" class="button glass-button glass-interactive" type="button" hidden>Réessayer</button>
               <form id="env-form" method="post" action="/" hidden>
                 <div class="env-toolbar">
                   <p id="env-message" class="feedback" role="status">Aucune modification</p>
                   <div class="actions">
-                    <button id="env-reset" class="button quiet" type="button" disabled>Annuler</button>
-                    <button id="env-save" class="button primary" type="submit" disabled><span class="spinner" aria-hidden="true" hidden></span>Enregistrer</button>
+                    <button id="env-reset" class="button quiet glass-interactive" type="button" disabled>Annuler</button>
+                    <button id="env-save" class="button primary glass-interactive" type="submit" disabled><span class="spinner" aria-hidden="true" hidden></span>Enregistrer</button>
                   </div>
                 </div>
                 <div id="env-groups"></div>
