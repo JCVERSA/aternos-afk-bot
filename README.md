@@ -1,6 +1,6 @@
 # Aternos AFK Bot
 
-Bot Minecraft AFK (Mineflayer) pour garder un serveur Aternos en ligne, avec commande CLI `afk` et panneau d'administration web local.
+Bot Minecraft pour serveur Aternos, avec la commande `afk` et un panneau web local. Java est l’édition par défaut. Bedrock v1 prend en charge la connexion, l’arrêt, la reconnexion et les journaux ; les sauts anti-AFK restent réservés à Java.
 
 ## Installation rapide
 
@@ -31,6 +31,25 @@ afk dashboard
 ```
 
 Le panneau écoute uniquement sur `http://127.0.0.1:3000` (modifiable via `HTTP_PORT`) et demande le jeton `AFK_TOKEN` présent dans `.env`. Les valeurs de `.env` sont prioritaires sur les variables d’environnement du shell (par exemple `PORT` ou `USERNAME`). Sur un VPS sans interface graphique, tu peux [ouvrir le panneau depuis ton navigateur avec Cloudflare Tunnel](#accéder-au-panneau-sur-un-vps-avec-cloudflare-tunnel).
+
+### Jouer sur un serveur Bedrock
+
+```bash
+afk env set EDITION bedrock
+afk env set HOST monserveur.aternos.me
+afk env unset VERSION
+```
+
+Si Aternos affiche un port, configure **ce port UDP** avec `afk env set PORT <port>`. Sinon, `afk env unset PORT` choisit le port par défaut de l’édition (`19132` en Bedrock, `25565` en Java). Si tu migres une ancienne configuration Java, vérifie que tu n’as pas conservé son port par erreur.
+
+- **Compte Microsoft (par défaut)** : garde `BEDROCK_AUTH=microsoft` (ou laisse la variable absente) et lance `afk auth` dans ton terminal SSH. Ouvre le lien indiqué dans le navigateur de ton PC et saisis le code affiché. Le bot n’écrit ni le lien ni le code dans ses journaux ou son panneau. Ne mets aucun mot de passe dans `.env`. La session est enregistrée dans `data/bedrock-auth/`, un dossier privé distinct de `.env`. Si le bot ne peut plus utiliser la session, il te demande de relancer `afk auth` et ne bascule pas en mode hors ligne.
+- **Serveur avec `online-mode=false`** : lance `afk env set BEDROCK_AUTH offline` et configure `USERNAME` pour choisir le nom du bot. Cette option est explicite et ne désactive pas l’authentification du serveur.
+
+Lance ensuite `afk restart` et vérifie `afk status` ou `afk logs`. Le même panneau affiche l’édition et le mode d’authentification. Ton tunnel Cloudflare ne change pas : il sert le panneau HTTP, pas le trafic Minecraft UDP.
+
+Laisse `VERSION` vide pour détecter le protocole du serveur. Tu peux renseigner une version compatible, par exemple `afk env set VERSION 1.20.80`, pour ignorer le ping de détection. Si le ping échoue ou que la version n’est pas prise en charge, le bot affiche une erreur et s’arrête de réessayer. Corrige le réglage ou démarre ton serveur, puis relance le bot.
+
+Le transport Bedrock utilise le binaire précompilé RakNet fourni par la dépendance. Il est testé sur **Linux x86-64** ; il n’y a pas de binaire ARM64 fourni. Lance `afk doctor` pour vérifier sa disponibilité. Java n’utilise pas RakNet.
 
 ## Accéder au panneau sur un VPS avec Cloudflare Tunnel
 
@@ -63,6 +82,7 @@ Voir aussi : [paramètres d’origine de Cloudflare Tunnel](https://developers.c
 
 - `afk start | stop | restart | status` — cycle de vie du processus
 - `afk logs [filtre]` — suivi des journaux en direct
+- `afk auth` — connexion Microsoft Bedrock dans le terminal ; `afk auth status` vérifie la présence d’une session locale, `afk auth --force` en demande une nouvelle
 - `afk env [list|set|get|unset|edit]` — édition sécurisée de `.env`
 - `afk dashboard` — affiche ou ouvre l'URL du panneau local
 - `afk doctor` — vérifie Node.js, dépendances, `.env` et `AFK_TOKEN`

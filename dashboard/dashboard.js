@@ -82,6 +82,8 @@ function memory(bytes) {
 function configValue(key, value, hasConfig) {
   if (!hasConfig) return dash;
   if (key === "version") return value || "Détection automatique";
+  if (key === "edition") return value === "bedrock" ? "Bedrock" : "Java";
+  if (key === "bedrockAuth") return value === "offline" ? "Hors ligne" : "Compte Microsoft";
   if (key === "reconnectEnabled" && typeof value === "boolean") return value ? "Activée" : "Désactivée";
   if (key === "reconnectMaxAttempts" && value === 0) return "Illimitées";
   if (/Ms$/.test(key) && Number.isFinite(value)) return `${numbers.format(value)} ms`;
@@ -112,7 +114,12 @@ function renderStatus() {
   byId("bot-state-label").textContent = label;
   byId("bot-summary").textContent = status?.configured === false
     ? "Configuration incomplète : lance « afk env » dans ton terminal pour renseigner le serveur."
-    : summary;
+    : status?.lastError || (state === "connected" && config?.edition === "bedrock" ? "Le bot est connecté au serveur Bedrock." : summary);
+  const bedrock = config?.edition === "bedrock";
+  byId("bedrock-auth").hidden = !bedrock;
+  byId("configured-player").hidden = bedrock && config.bedrockAuth === "microsoft";
+  byId("bedrock-afk-note").hidden = !bedrock;
+  byId("java-afk-settings").hidden = bedrock;
   byId("target-host").textContent = config?.host ? `${config.host}${config.port ? `:${config.port}` : ""}` : status ? "Non configuré" : dash;
   byId("metric-uptime").textContent = uptime(status?.uptimeSeconds);
   byId("metric-pid").textContent = status?.pid || dash;

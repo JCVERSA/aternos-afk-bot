@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node index.js",
+    "test": "node --test",
     "afk:start": "./afk.sh start",
     "afk:stop": "./afk.sh stop",
     "afk:restart": "./afk.sh restart",
@@ -13,8 +14,10 @@
     "afk:doctor": "./afk.sh doctor"
   },
   "dependencies": {
-    "mineflayer": "^4.39.1",
+    "bedrock-protocol": "3.59.0",
+    "dotenv": "^16.3.1",
     "express": "^4.18.2",
-    "dotenv": "^16.3.1"
+    "mineflayer": "^4.39.1",
+    "prismarine-auth": "3.1.1"
   }
 }

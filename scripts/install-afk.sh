@@ -121,15 +121,7 @@ command -v npm >/dev/null 2>&1 || die "npm manquant — installe-le avec Node.js
 # 4. Dépendances npm
 if [ "${SKIP_INSTALL}" -eq 0 ]; then
   hdr "Dépendances"
-  if [ -d "${AFK_REPO_DIR}/node_modules/mineflayer" ] && [ -d "${AFK_REPO_DIR}/node_modules/express" ] && [ -d "${AFK_REPO_DIR}/node_modules/dotenv" ]; then
-    ok "Dépendances déjà présentes"
-  else
-    info "Installation npm..."
-    ( cd "${AFK_REPO_DIR}" && NODE_OPTIONS="--max-old-space-size=384" npm ci --omit=dev --no-audit --no-fund --no-progress --maxsockets=3 ) || \
-    ( cd "${AFK_REPO_DIR}" && NODE_OPTIONS="--max-old-space-size=384" npm install --omit=dev --no-audit --no-fund --no-progress --maxsockets=3 ) || \
-      die "Installation npm échouée"
-    ok "Dépendances installées"
-  fi
+  AFK_HOME="${AFK_REPO_DIR}" bash "${AFK_REPO_DIR}/afk.sh" setup || die "Installation npm échouée"
 else
   warn "Installation npm ignorée (--skip-install)"
 fi

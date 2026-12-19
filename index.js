@@ -1,13 +1,22 @@
 const path = require('node:path');
 const { createHash, randomBytes, timingSafeEqual } = require('node:crypto');
+const { Worker } = require('node:worker_threads');
 const express = require('express');
 const home = path.resolve(process.env.AFK_HOME || __dirname);
 // .env edited via `afk env` is authoritative: ignore generic shell variables
 // such as PORT or USERNAME that would otherwise shadow the bot's settings.
-require('dotenv').config({ path: path.join(home, '.env'), override: true });
+const { parsed } = require('dotenv').config({ path: path.join(home, '.env'), override: true });
+const minecraftEnv = parsed || process.env;
 
-function integer(key, fallback, min, max) {
-  const value = process.env[key] || String(fallback);
+function choice(key, fallback, allowed) {
+  const value = minecraftEnv[key]?.trim() || fallback;
+  if (!allowed.includes(value)) throw new Error(`${key} doit être ${allowed.join(' ou ')}`);
+  return value;
+}
+const edition = choice('EDITION', 'java', ['java', 'bedrock']);
+
+function integer(key, fallback, min, max, env = process.env) {
+  const value = env[key] || String(fallback);
   const n = Number(value);
   if (!/^\d+$/.test(value) || !Number.isSafeInteger(n) || n < min || n > max) {
     throw new Error(`${key} doit être un entier entre ${min} et ${max}`);
@@ -15,17 +24,23 @@ function integer(key, fallback, min, max) {
   return n;
 }
 
+const bedrockAuth = choice('BEDROCK_AUTH', 'microsoft', ['microsoft', 'offline']);
+const defaultPort = edition === 'bedrock' ? 19132 : 25565;
+if (edition === 'bedrock' && bedrockAuth === 'microsoft') process.umask(process.umask() | 0o077);
+
 const config = {
-  host: process.env.HOST?.trim() || '',
-  port: integer('PORT', 25565, 1, 65535),
-  username: process.env.USERNAME || 'AFK_Bot',
-  version: process.env.VERSION || false,
-  afkIntervalMs: integer('AFK_INTERVAL_MS', 10000, 1, 2147483647),
-  afkJumpDurationMs: integer('AFK_JUMP_DURATION_MS', 500, 1, 2147483647),
-  reconnectEnabled: process.env.RECONNECT_ENABLED !== 'false',
-  reconnectBaseDelayMs: integer('RECONNECT_BASE_DELAY_MS', 5000, 1, 2147483647),
-  reconnectMaxDelayMs: integer('RECONNECT_MAX_DELAY_MS', 60000, 1, 2147483647),
-  reconnectMaxAttempts: integer('RECONNECT_MAX_ATTEMPTS', 0, 0, 2147483647),
+  edition,
+  bedrockAuth,
+  host: minecraftEnv.HOST?.trim() || '',
+  port: integer('PORT', defaultPort, 1, 65535, minecraftEnv),
+  username: minecraftEnv.USERNAME || 'AFK_Bot',
+  version: minecraftEnv.VERSION?.trim() || false,
+  afkIntervalMs: integer('AFK_INTERVAL_MS', 10000, 1, 2147483647, minecraftEnv),
+  afkJumpDurationMs: integer('AFK_JUMP_DURATION_MS', 500, 1, 2147483647, minecraftEnv),
+  reconnectEnabled: minecraftEnv.RECONNECT_ENABLED !== 'false',
+  reconnectBaseDelayMs: integer('RECONNECT_BASE_DELAY_MS', 5000, 1, 2147483647, minecraftEnv),
+  reconnectMaxDelayMs: integer('RECONNECT_MAX_DELAY_MS', 60000, 1, 2147483647, minecraftEnv),
+  reconnectMaxAttempts: integer('RECONNECT_MAX_ATTEMPTS', 0, 0, 2147483647, minecraftEnv),
 };
 const httpPort = integer('HTTP_PORT', 3000, 1, 65535);
 const configured = Boolean(config.host && config.host !== 'your-server.aternos.me');
@@ -41,10 +56,12 @@ function log(message) {
 }
 
 let bot = null;
+let bedrockWorker = null;
 let state = 'stopped';
 let desired = false;
 let shuttingDown = false;
 let reconnectAttempts = 0;
+let lastError = null;
 let reconnectTimer, jumpTimer, jumpEndTimer, stopTimer;
 function clearJump() {
   clearInterval(jumpTimer);
@@ -63,7 +80,12 @@ function scheduleReconnect() {
   reconnectTimer = setTimeout(connect, delay);
 }
 function connect() {
-  if (!desired || bot || shuttingDown) return;
+  if (!desired || bot || bedrockWorker || shuttingDown) return;
+  lastError = null;
+  if (config.edition === 'bedrock') connectBedrock();
+  else connectJava();
+}
+function connectJava() {
   state = 'connecting';
   log(`Connexion de ${config.username} vers ${config.host}:${config.port}`);
   let current;
@@ -106,26 +128,87 @@ function connect() {
     }
   });
 }
+function connectBedrock() {
+  state = 'connecting';
+  log(`Connexion Bedrock de ${config.username} vers ${config.host}:${config.port} (UDP)`);
+  let worker;
+  try {
+    worker = new Worker(path.join(__dirname, 'bedrock-worker.js'), {
+      workerData: { config, home },
+      stdout: true,
+      stderr: true,
+    });
+  } catch (error) {
+    log(`Connexion Bedrock impossible : ${error.message}`);
+    scheduleReconnect();
+    return;
+  }
+  bedrockWorker = worker;
+  // Keep Bedrock dependency output out of the daemon log and dashboard.
+  worker.stdout.on('data', () => {});
+  worker.stderr.on('data', () => {});
+  let outcome;
+  worker.on('message', (message) => {
+    if (bedrockWorker !== worker) return;
+    if (message?.type === 'spawn') {
+      if (state === 'stopping') return;
+      state = 'connected';
+      reconnectAttempts = 0;
+      lastError = null;
+      log(`Bot Bedrock connecté (version ${message.version})`);
+    } else if (message?.type === 'end') {
+      outcome = message;
+    }
+  });
+  worker.on('error', () => {
+    outcome ??= { message: 'Erreur du client Bedrock.', permanent: true };
+  });
+  // Wait for RakNet cleanup before starting another connection.
+  worker.once('exit', () => finishBedrock(worker, outcome?.message || 'Connexion Bedrock fermée.', outcome?.permanent));
+}
+function finishBedrock(worker, message, permanent) {
+  if (bedrockWorker !== worker) return;
+  const wasStopping = state === 'stopping';
+  clearTimeout(stopTimer);
+  bedrockWorker = null;
+  if (message) log(message);
+  if (permanent && !wasStopping) lastError = message || 'Erreur Bedrock';
+  if (wasStopping) {
+    state = 'stopped';
+    if (desired) setImmediate(connect);
+  } else if (permanent) {
+    desired = false;
+    state = 'disconnected';
+  } else {
+    scheduleReconnect();
+  }
+}
 function stop(restart = false) {
   desired = restart;
   clearTimeout(reconnectTimer);
   clearJump();
   reconnectAttempts = 0;
   if (state === 'stopping') return;
-  if (!bot) {
+  if (!bot && !bedrockWorker) {
     state = 'stopped';
     if (restart) setImmediate(connect);
     return;
   }
   state = 'stopping';
-  const current = bot;
+  const currentBot = bot;
+  const currentWorker = bedrockWorker;
   stopTimer = setTimeout(() => {
-    if (bot !== current) return;
+    if (currentBot ? bot !== currentBot : bedrockWorker !== currentWorker) return;
     // Do not open a second connection if the old one hasn't ended.
     desired = false;
     log('Arrêt en attente : la connexion Minecraft ne répond pas');
   }, 4000).unref();
-  current.quit('Arrêt demandé');
+  if (currentBot) currentBot.quit('Arrêt demandé');
+  if (currentWorker) {
+    try {
+      currentWorker.postMessage({ type: 'stop' });
+    } catch {}
+  }
 }
 
 const app = express();
@@ -149,7 +232,7 @@ app.use(express.json({ limit: '2kb' }));
 const dashboard = path.join(__dirname, 'dashboard');
 app.get('/favicon.ico', (_req, res) => res.sendStatus(204));
 app.use(express.static(dashboard, { maxAge: 0, cacheControl: false }));
-const health = () => ({ status: 'ok', bot: state, uptimeSeconds: Math.floor(process.uptime()), pid: process.pid });
+const health = () => ({ status: 'ok', edition: config.edition, bot: state, uptimeSeconds: Math.floor(process.uptime()), pid: process.pid });
 app.get('/health', (_req, res) => res.json(health()));
 
 const sessions = new Map();
@@ -183,7 +266,7 @@ app.post('/api/auth/logout', (req, res) => {
 });
 app.get('/api/status', (_req, res) => {
   const { rss, heapUsed } = process.memoryUsage();
-  res.json({ ...health(), state, rssBytes: rss, heapUsedBytes: heapUsed, reconnectAttempts, configured, config });
+  res.json({ ...health(), state, rssBytes: rss, heapUsedBytes: heapUsed, reconnectAttempts, configured, config, lastError });
 });
 app.get('/api/logs', (_req, res) => res.json({ lines }));
 app.post('/api/bot/:action', (req, res) => {
@@ -192,7 +275,7 @@ app.post('/api/bot/:action', (req, res) => {
   if (action !== 'stop' && !configured) return res.status(409).json({ error: 'Renseigne HOST dans .env, puis relance le panneau.' });
   if (shuttingDown || (state === 'stopping' && action !== 'stop')) return res.status(409).json({ error: 'Un arrêt est en cours.' });
   if (action === 'start') {
-    if (!bot && state !== 'reconnecting') {
+    if (!bot && !bedrockWorker && state !== 'reconnecting') {
       desired = true;
       reconnectAttempts = 0;
       connect();

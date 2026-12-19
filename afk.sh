@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ============================================================================
 #  afk — CLI du bot Aternos AFK et de son panneau web local
-#    afk start | stop | restart | status | logs [filtre] | setup | env | dashboard | doctor | version | update | uninstall
+#    afk start | stop | restart | status | logs [filtre] | auth | setup | env | dashboard | doctor | version | update | uninstall
 # ============================================================================
 set -euo pipefail
 
@@ -41,12 +41,14 @@ hdr()  { printf "\n${C_BOLD}%s${C_RESET}\n" "$1"; }
 die()  { ko "$1"; exit 1; }
 
 ENV_KEYS=(
+  "EDITION|Édition Minecraft : java (défaut) ou bedrock"
   "HOST|Adresse du serveur Aternos (ex: monserveur.aternos.me)"
-  "PORT|Port Minecraft (défaut 25565)"
-  "USERNAME|Nom du bot in-game (défaut AFK_Bot)"
-  "VERSION|Version Minecraft (ex: 1.20.4) — auto si vide"
-  "AFK_INTERVAL_MS|Intervalle entre sauts en ms (défaut 10000)"
-  "AFK_JUMP_DURATION_MS|Durée du saut en ms (défaut 500)"
+  "PORT|Port Minecraft (vide = 25565 en Java, 19132 UDP en Bedrock)"
+  "USERNAME|Nom du bot in-game (Java et Bedrock offline ; défaut AFK_Bot)"
+  "VERSION|Version Minecraft (vide = détection auto recommandée)"
+  "BEDROCK_AUTH|Auth Bedrock : microsoft (défaut) ou offline (serveur online-mode=false)"
+  "AFK_INTERVAL_MS|Intervalle entre sauts en ms — Java uniquement (défaut 10000)"
+  "AFK_JUMP_DURATION_MS|Durée du saut en ms — Java uniquement (défaut 500)"
   "RECONNECT_ENABLED|Reconnexion auto (true/false, défaut true)"
   "RECONNECT_BASE_DELAY_MS|Délai de base reconnexion ms (défaut 5000)"
   "RECONNECT_MAX_DELAY_MS|Délai max reconnexion ms (défaut 60000)"
@@ -108,6 +110,24 @@ http_port() {
   printf '%s' "${p:-3000}"
 }
 
+bot_edition() {
+  local ed; ed="$(env_value EDITION)"
+  printf '%s' "${ed:-java}"
+}
+
+bedrock_auth_mode() {
+  local mode; mode="$(env_value BEDROCK_AUTH)"
+  printf '%s' "${mode:-microsoft}"
+}
+
+deps_present() {
+  [ -d "${APP_DIR}/node_modules/mineflayer" ] && \
+  [ -d "${APP_DIR}/node_modules/bedrock-protocol" ] && \
+  [ -d "${APP_DIR}/node_modules/prismarine-auth" ] && \
+  [ -d "${APP_DIR}/node_modules/express" ] && \
+  [ -d "${APP_DIR}/node_modules/dotenv" ]
+}
+
 supervisor_pid() {
   [ -f "${PID_FILE}" ] || return 1
   local pid; pid="$(cat "${PID_FILE}" 2>/dev/null || true)"
@@ -134,19 +154,25 @@ cmd_setup() {
   esac
   hdr "Setup AFK Bot"
   command -v node >/dev/null 2>&1 || die "node introuvable — installe Node.js ≥ 22"
-  if [ "${force}" -eq 0 ] && [ -d "${APP_DIR}/node_modules/mineflayer" ] && [ -d "${APP_DIR}/node_modules/express" ] && [ -d "${APP_DIR}/node_modules/dotenv" ]; then
+  if [ "${force}" -eq 0 ] && deps_present; then
     ok "Dépendances déjà présentes"
   else
     local mem="${AFK_NPM_MEMORY_MB:-384}"
     info "Installation npm (heap plafonnée à ${mem} Mo)..."
     ( cd "${APP_DIR}" && NODE_OPTIONS="--max-old-space-size=${mem}" \
-        npm ci --omit=dev --no-audit --no-fund --no-progress --maxsockets=3 ) || \
+        npm ci --omit=dev --ignore-scripts --no-audit --no-fund --no-progress --maxsockets=3 ) || \
     ( cd "${APP_DIR}" && NODE_OPTIONS="--max-old-space-size=${mem}" \
-        npm install --omit=dev --no-audit --no-fund --no-progress --maxsockets=3 ) || \
+        npm install --omit=dev --ignore-scripts --no-audit --no-fund --no-progress --maxsockets=3 ) || \
       die "npm install a échoué"
   fi
   mkdir -p "${AFK_ROOT}/data"
   ok "Setup terminé"
+}
+
+cmd_auth() {
+  command -v node >/dev/null 2>&1 || die "node introuvable — installe Node.js ≥ 22"
+  [ -d "${APP_DIR}/node_modules/prismarine-auth" ] || cmd_setup
+  AFK_HOME="${AFK_ROOT}" node "${APP_DIR}/bedrock-auth-cli.js" "$@"
 }
 
 cmd_start() {
@@ -156,7 +182,7 @@ cmd_start() {
     return 0
   fi
   mkdir -p "${AFK_ROOT}/data"
-  [ -d "${APP_DIR}/node_modules/express" ] || cmd_setup
+  deps_present || cmd_setup
   [ -f "${ENV_FILE}" ] || die ".env manquant — lance scripts/install-afk.sh ou ${0##*/} env"
   local tok; tok="$(env_value AFK_TOKEN)"
   [ "${#tok}" -ge 32 ] || die "AFK_TOKEN manquant ou < 32 caractères — lance scripts/install-afk.sh ou ${0##*/} env set AFK_TOKEN <secret>"
@@ -209,15 +235,18 @@ cmd_restart() { cmd_stop; cmd_start; }
 
 cmd_status() {
   hdr "AFK Bot — Aternos Server Keep-Alive"
-  local pid port
+  local pid port edition
   port="$(http_port)"
+  edition="$(bot_edition)"
   if pid="$(supervisor_pid)"; then
     printf " processus  : ${C_GREEN}PID %s${C_RESET}\n" "${pid}"
     local health
     health="$(curl -fsS -m 3 "http://127.0.0.1:${port}/health" 2>/dev/null || true)"
     if [ -n "${health}" ]; then
-      local state uptime
+      local state uptime active_edition
       state="$(printf '%s' "${health}" | sed -n 's/.*"bot":"\([^"]*\)".*/\1/p')"
+      active_edition="$(printf '%s' "${health}" | sed -n 's/.*"edition":"\([^"]*\)".*/\1/p')"
+      if [ -n "${active_edition}" ]; then printf ' édition active : %s\n' "${active_edition}"; fi
       uptime="$(printf '%s' "${health}" | sed -n 's/.*"uptimeSeconds":\([0-9]*\).*/\1/p')"
       printf " panneau    : ${C_GREEN}http://127.0.0.1:%s${C_RESET} — bot ${C_BOLD}%s${C_RESET} (uptime %s min)\n" \
         "${port}" "${state:-?}" "$(( ${uptime:-0} / 60 ))"
@@ -227,10 +256,20 @@ cmd_status() {
   else
     printf " processus  : ${C_RED}arrêté${C_RESET}\n"
   fi
-  local mc_port; mc_port="$(env_value PORT)"
-  printf " serveur    : %s:%s\n" "$(env_masked HOST)" "${mc_port:-25565}"
-  printf " username   : %s\n" "$(env_value USERNAME)"
-  printf " intervalle : %sms (saut %sms)\n" "$(env_value AFK_INTERVAL_MS)" "$(env_value AFK_JUMP_DURATION_MS)"
+  local mc_port default_port=25565
+  mc_port="$(env_value PORT)"
+  printf ' édition configurée : %s\n' "${edition}"
+  if [ "${edition}" = bedrock ]; then
+    default_port=19132
+    printf ' auth Bedrock : %s · sauts désactivés\n' "$(bedrock_auth_mode)"
+  else
+    printf ' intervalle : %sms (saut %sms)\n' "$(env_value AFK_INTERVAL_MS)" "$(env_value AFK_JUMP_DURATION_MS)"
+  fi
+  printf ' serveur    : %s:%s\n' "$(env_masked HOST)" "${mc_port:-${default_port}}"
+  if [ "${edition}" != bedrock ] || [ "$(bedrock_auth_mode)" = offline ]; then
+    local username; username="$(env_value USERNAME)"
+    printf ' username   : %s\n' "${username:-AFK_Bot}"
+  fi
   printf " jeton      : %s\n" "$(env_masked AFK_TOKEN)"
   if [ -f "${LOG_FILE}" ]; then info "log : ${LOG_FILE}"; fi
 }
@@ -338,7 +377,30 @@ cmd_doctor() {
     ko "Node.js absent"; issues=$((issues + 1))
   fi
   [ -f "${ENTRY_FILE}" ] && ok "index.js présent" || { ko "index.js manquant"; issues=$((issues + 1)); }
-  [ -d "${APP_DIR}/node_modules/mineflayer" ] && [ -d "${APP_DIR}/node_modules/express" ] && ok "Dépendances npm présentes" || { ko "Dépendances manquantes (afk setup)"; issues=$((issues + 1)); }
+  deps_present && ok "Dépendances npm présentes" || { ko "Dépendances manquantes (afk setup)"; issues=$((issues + 1)); }
+  case "$(bot_edition)" in
+    java) ok "Minecraft Java" ;;
+    bedrock)
+      if (cd "${APP_DIR}" && node -e "require('./bedrock-runtime').loadProtocol()") >/dev/null 2>&1; then
+        ok "Minecraft Bedrock · transport RakNet disponible"
+      else
+        ko "Transport Bedrock indisponible (consulte le README)"; issues=$((issues + 1))
+      fi
+      case "$(bedrock_auth_mode)" in
+        microsoft)
+          if [ -d "${AFK_ROOT}/data/bedrock-auth" ] && [ "$(stat -c '%a' "${AFK_ROOT}/data/bedrock-auth" 2>/dev/null || true)" != 700 ]; then
+            warn "Dossier de session Microsoft non privé (mode 700 attendu)"
+          fi
+          if ! (cd "${APP_DIR}" && node -e 'process.exitCode = require("./bedrock-auth").hasCachedSession(process.argv[1]) ? 0 : 1' "${AFK_ROOT}") >/dev/null 2>&1; then
+            warn "Session Microsoft non détectée : lance afk auth"
+          fi
+          ;;
+        offline) ok "Mode hors ligne explicite (serveur online-mode=false)" ;;
+        *) ko "BEDROCK_AUTH doit être microsoft ou offline"; issues=$((issues + 1)) ;;
+      esac
+      ;;
+    *) ko "EDITION doit être java ou bedrock"; issues=$((issues + 1)) ;;
+  esac
   [ -f "${ENV_FILE}" ] && ok ".env présent (mode $(stat -c '%a' "${ENV_FILE}" 2>/dev/null || echo '?'))" || { ko ".env manquant"; issues=$((issues + 1)); }
   local host tok
   host="$(env_value HOST)"
@@ -429,6 +491,7 @@ ${C_BOLD}afk${C_RESET} — Gestionnaire Aternos AFK Bot
   ${C_CYAN}afk restart${C_RESET}            Redémarre
   ${C_CYAN}afk status${C_RESET}             État du processus et du panneau
   ${C_CYAN}afk logs [filtre]${C_RESET}      Logs en direct (filtre texte optionnel)
+  ${C_CYAN}afk auth${C_RESET}               Connecte ton compte Microsoft pour Bedrock (terminal uniquement)
   ${C_CYAN}afk setup [--force]${C_RESET}    Installe ou réinstalle les dépendances npm
   ${C_CYAN}afk env [list|set|get|unset|edit]${C_RESET}  Gère .env
   ${C_CYAN}afk dashboard${C_RESET}          Affiche / ouvre http://127.0.0.1:$(http_port)
@@ -445,6 +508,7 @@ case "${1:-help}" in
   restart)   shift || true; cmd_restart "$@" ;;
   status)    shift || true; cmd_status "$@" ;;
   logs)      shift || true; cmd_logs "$@" ;;
+  auth)      shift || true; cmd_auth "$@" ;;
   setup)     shift || true; cmd_setup "$@" ;;
   env)       shift || true; cmd_env "$@" ;;
   dashboard) shift || true; cmd_dashboard "$@" ;;

@@ -88,7 +88,7 @@
             <div class="bot-header">
               <span class="bot-mark"><svg class="icon" aria-hidden="true"><use href="#i-bot"/></svg></span>
               <div class="bot-heading">
-                <p class="eyebrow">Processus Minecraft</p>
+                <p class="eyebrow">Minecraft <span data-config="edition">—</span></p>
                 <h2 id="bot-title">Bot AFK</h2>
               </div>
               <span id="bot-state" class="badge" data-tone="neutral"><span class="dot" aria-hidden="true"></span><span id="bot-state-label">État inconnu</span></span>
@@ -128,15 +128,18 @@
             <section class="panel config-panel" aria-labelledby="server-title">
               <h2 id="server-title"><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg> Serveur Minecraft</h2>
               <dl>
+                <div><dt>Édition</dt><dd data-config="edition">—</dd></div>
                 <div><dt>Hôte</dt><dd data-config="host">—</dd></div>
                 <div><dt>Port</dt><dd data-config="port">—</dd></div>
-                <div><dt>Joueur</dt><dd data-config="username">—</dd></div>
+                <div id="configured-player"><dt>Joueur</dt><dd data-config="username">—</dd></div>
+                <div id="bedrock-auth" hidden><dt>Authentification</dt><dd data-config="bedrockAuth">—</dd></div>
                 <div><dt>Version</dt><dd data-config="version">—</dd></div>
               </dl>
             </section>
             <section class="panel config-panel" aria-labelledby="afk-title">
               <h2 id="afk-title"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg> Cycle AFK</h2>
-              <dl>
+              <p id="bedrock-afk-note" class="muted" hidden>Les sauts automatiques ne sont disponibles qu’en Java.</p>
+              <dl id="java-afk-settings">
                 <div><dt>Intervalle</dt><dd data-config="afkIntervalMs">—</dd></div>
                 <div><dt>Durée du saut</dt><dd data-config="afkJumpDurationMs">—</dd></div>
               </dl>
