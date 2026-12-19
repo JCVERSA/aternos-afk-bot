@@ -330,6 +330,40 @@ test('Chat IA désactivé ou incomplet : le bot AFK reste connecté et rien ne f
   assert.match(await app.afk('status'), /chat IA\s*:\s*désactivé/);
 });
 
+test('NVIDIA Nemotron Lightning : désactive le raisonnement, garde les autres modèles inchangés et rejette une réponse sans texte final', async t => {
+  const lightning = 'nvidia/nemotron-3.5-lightning-30b-a3b';
+  let clock = 1_000_000;
+  const bodies = [];
+  const replies = [];
+  const chatFor = (model) => createChat(loadChatConfig('bedrock', {
+    BEDROCK_AI_ENABLED: 'true', BEDROCK_AI_PROVIDER: 'nvidia',
+    BEDROCK_AI_PLAYERS: 'Alice', BEDROCK_AI_MODEL: model, NVIDIA_API_KEY: 'synthetic-key',
+  }), () => {}, () => clock, async (_url, { body }) => {
+    const data = JSON.parse(body);
+    bodies.push(data);
+    // Réel : sans le réglage, tout le budget part en raisonnement et content vaut null.
+    if (model === lightning && data.chat_template_kwargs?.enable_thinking === false) {
+      return Response.json({ choices: [{ finish_reason: 'stop', message: { content: 'Avec un bâton et du bois.', reasoning_content: 'raisonnement privé' } }] });
+    }
+    return Response.json({ choices: [{ finish_reason: 'length', message: { content: null, reasoning_content: 'raisonnement privé' } }] });
+  });
+  const signal = new AbortController().signal;
+  const lightningChat = chatFor(lightning);
+  const llamaChat = chatFor('meta/llama-3.1-8b-instruct');
+  t.after(() => { lightningChat.close(); llamaChat.close(); });
+
+  await lightningChat.receive('Alice', '.ia bouclier', (msg) => { replies.push(msg); return true; }, signal);
+  assert.deepEqual(bodies[0].chat_template_kwargs, { enable_thinking: false });
+  assert.equal(bodies[0].max_tokens, 256);
+  assert.equal(replies.at(-1), 'Avec un bâton et du bois.');
+  assert.doesNotMatch(replies.at(-1), /raisonnement privé/);
+
+  clock += 60_000;
+  await llamaChat.receive('Alice', '.ia bouclier', (msg) => { replies.push(msg); return true; }, signal);
+  assert.equal(Object.hasOwn(bodies[1], 'chat_template_kwargs'), false);
+  assert.equal(replies.at(-1), 'Le chat IA est temporairement indisponible.');
+});
+
 test('Mémoire 5 échanges / 30 min par joueur, anti-spam 15 s & 3/min, blocage / et pensées Gemini', async t => {
   const config = loadChatConfig('bedrock', {
     BEDROCK_AI_ENABLED: 'true', BEDROCK_AI_PROVIDER: 'gemini',

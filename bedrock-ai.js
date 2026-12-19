@@ -31,6 +31,10 @@ async function ask(config, history, question, signal, fetcher = fetch) {
     contents: messages.map(({ role, content }) => ({ role, parts: [{ text: content }] })),
     generationConfig: { maxOutputTokens: 256 },
   } : { model, messages: [{ role: 'system', content: prompt }, ...messages], max_tokens: 256, stream: false };
+  // Lightning can spend the entire token budget on reasoning before emitting chat text.
+  if (!gemini && model === 'nvidia/nemotron-3.5-lightning-30b-a3b') {
+    body.chat_template_kwargs = { enable_thinking: false };
+  }
   const response = await fetcher(url, {
     method: 'POST', redirect: 'error', signal,
     headers: { 'Content-Type': 'application/json', ...(gemini ? { 'x-goog-api-key': key } : { Authorization: `Bearer ${key}` }) },
