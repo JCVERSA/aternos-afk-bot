@@ -178,40 +178,45 @@ async function loadEnvForm() {
   if (!grid) return;
   try {
     const data = await request('/api/env');
-    if (!data || !data.env) return;
-    renderEnvForm(grid, data.env);
+    if (!data || !data.vars) return;
+    renderEnvForm(grid, data.vars);
   } catch (error) {
     message('env-message', 'Erreur chargement config: ' + error.message, 'bad');
   }
 }
 
-function renderEnvForm(grid, env) {
-  const editableKeys = [
-    'EDITION', 'HOST', 'PORT', 'USERNAME', 'VERSION',
-    'BEDROCK_AUTH', 'BEDROCK_AI_ENABLED', 'BEDROCK_AI_PROVIDER', 'BEDROCK_AI_MODEL',
-    'BEDROCK_AI_PLAYERS', 'BEDROCK_AI_ALLOW_ALL', 'BEDROCK_AI_PROMPT',
-    'AFK_INTERVAL_MS', 'AFK_JUMP_DURATION_MS',
-    'RECONNECT_ENABLED', 'RECONNECT_BASE_DELAY_MS', 'RECONNECT_MAX_DELAY_MS', 'RECONNECT_MAX_ATTEMPTS',
-    'HTTP_PORT'
-  ];
-  const labels = {
-    EDITION: 'Édition (java/bedrock)', HOST: 'Hôte serveur', PORT: 'Port (vide = auto)',
-    USERNAME: 'Nom du bot', VERSION: 'Version (vide = auto)',
-    BEDROCK_AUTH: 'Auth Bedrock (microsoft/offline)', BEDROCK_AI_ENABLED: 'Chat IA activé (true/false)',
-    BEDROCK_AI_PROVIDER: 'Fournisseur IA (gemini/nvidia)', BEDROCK_AI_MODEL: 'Modèle IA',
-    BEDROCK_AI_PLAYERS: 'Joueurs autorisés (virgules)', BEDROCK_AI_ALLOW_ALL: 'Tous joueurs (true/false)',
-    BEDROCK_AI_PROMPT: 'Prompt personnalisé',
-    AFK_INTERVAL_MS: 'Intervalle sauts (ms)', AFK_JUMP_DURATION_MS: 'Durée saut (ms)',
-    RECONNECT_ENABLED: 'Reconnexion auto (true/false)', RECONNECT_BASE_DELAY_MS: 'Délai base (ms)',
-    RECONNECT_MAX_DELAY_MS: 'Délai max (ms)', RECONNECT_MAX_ATTEMPTS: 'Tentatives max (0=infini)',
-    HTTP_PORT: 'Port panneau (défaut 3000)'
+function renderEnvForm(grid, vars) {
+  const groupOrder = ['server', 'auth', 'ai', 'afk', 'reconnect', 'panel', 'keys'];
+  const groupLabels = {
+    server: 'Serveur Minecraft',
+    auth: 'Authentification Bedrock',
+    ai: 'Chat IA Bedrock',
+    afk: 'Cycle AFK (Java)',
+    reconnect: 'Reconnexion',
+    panel: 'Panneau web',
+    keys: 'Clés API (écriture seule)'
   };
-  const sensitiveKeys = ['GEMINI_API_KEY', 'NVIDIA_API_KEY', 'AFK_TOKEN'];
+  const typeInputMap = {
+    string: 'text',
+    number: 'number',
+    boolean: 'text',
+    enum: 'text',
+    secret: 'password',
+  };
   let html = '';
-  for (const key of editableKeys) {
-    const value = env[key] ?? '';
-    const isSensitive = sensitiveKeys.includes(key);
-    html += `<div class="env-field"><label for="env-${key}">${labels[key] || key}</label><input type="${isSensitive ? 'password' : 'text'}" id="env-${key}" name="${key}" value="${escapeHtml(value)}" ${isSensitive ? 'autocomplete="new-password"' : ''}></div>`;
+  for (const group of groupOrder) {
+    const groupVars = vars.filter(v => v.group === group);
+    if (!groupVars.length) continue;
+    html += `<fieldset class="env-group"><legend>${groupLabels[group] || group}</legend><div class="env-grid">`;
+    for (const v of groupVars) {
+      const inputType = typeInputMap[v.type] || 'text';
+      const placeholder = v.choices ? v.choices.join(', ') : (v.default ? `défaut: ${v.default}` : '');
+      const help = v.description ? `<span class="env-help">${escapeHtml(v.description)}</span>` : '';
+      const valueDisplay = v.type === 'secret' ? (v.set ? '••••••••' : '') : escapeHtml(v.value);
+      const restartBadge = v.restartRequired ? '<span class="restart-badge" title="Redémarrage requis">⟳</span>' : '';
+      html += `<div class="env-field"><label for="env-${v.key}">${escapeHtml(v.label)} ${restartBadge}</label>${help}<input type="${inputType}" id="env-${v.key}" name="${v.key}" value="${valueDisplay}" placeholder="${escapeHtml(placeholder)}" ${v.type === 'secret' ? 'autocomplete="new-password"' : ''} data-type="${v.type}" data-set="${v.set}"></div>`;
+    }
+    html += '</div></fieldset>';
   }
   grid.innerHTML = html;
 
@@ -220,15 +225,27 @@ function renderEnvForm(grid, env) {
     form.onsubmit = async (e) => {
       e.preventDefault();
       const formData = new FormData(form);
-      const updates = {};
+      const updates = [];
       for (const [key, value] of formData.entries()) {
-        updates[key] = value;
+        if (value !== '') updates.push({ key, value });
       }
-      try {
-        await request('/api/env', updates);
+      if (!updates.length) {
+        message('env-message', 'Aucune modification.', 'warn');
+        return;
+      }
+      let hasError = false;
+      for (const { key, value } of updates) {
+        try {
+          await request('/api/env', { key, value });
+        } catch (error) {
+          message('env-message', `Erreur ${key}: ${error.message}`, 'bad');
+          hasError = true;
+          break;
+        }
+      }
+      if (!hasError) {
         message('env-message', 'Configuration enregistrée. Redémarre le bot (afk restart).', 'ok');
-      } catch (error) {
-        message('env-message', 'Erreur sauvegarde: ' + error.message, 'bad');
+        loadEnvForm();
       }
     };
     const resetBtn = document.getElementById('env-reset');

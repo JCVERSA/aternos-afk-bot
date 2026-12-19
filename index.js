@@ -4,6 +4,7 @@ const { createHash, randomBytes, timingSafeEqual } = require('node:crypto');
 const { Worker } = require('node:worker_threads');
 const express = require('express');
 const { loadChatConfig, createChat } = require('./bedrock-ai');
+const { createEnvEditor } = require('./env-editor');
 const home = path.resolve(process.env.AFK_HOME || __dirname);
 // .env edited via `afk env` is authoritative: ignore generic shell variables
 // such as PORT or USERNAME that would otherwise shadow the bot's settings.
@@ -310,48 +311,21 @@ app.get('/api/status', (_req, res) => {
 });
 app.get('/api/logs', (_req, res) => res.json({ lines }));
 
+// --- Éditeur .env (allowlist + validation + secrets masqués) ---
+const envEditor = createEnvEditor(path.join(__dirname, '.env'));
+
 app.get('/api/env', (_req, res) => {
-  const envFile = path.join(__dirname, '.env');
-  let envContent = '';
-  try {
-    envContent = fs.readFileSync(envFile, 'utf8');
-  } catch {
-    return res.status(500).json({ error: 'Impossible de lire .env' });
-  }
-  const env = {};
-  for (const line of envContent.split('\n')) {
-    const m = line.match(/^([A-Z_][A-Z0-9_]*)=(.*)$/);
-    if (m) env[m[1]] = m[2];
-  }
-  res.json({ env });
+  res.json({ vars: envEditor.list() });
 });
 
 app.post('/api/env', (req, res) => {
-  const updates = req.body || {};
-  const envFile = path.join(__dirname, '.env');
-  let envContent = '';
-  try {
-    envContent = fs.readFileSync(envFile, 'utf8');
-  } catch {
-    return res.status(500).json({ error: 'Impossible de lire .env' });
+  const key = String(req.body?.key || '');
+  const value = String(req.body?.value ?? '');
+  const result = envEditor.set(key, value);
+  if (!result.ok) {
+    return res.status(result.status).json({ error: result.error });
   }
-  let updated = envContent;
-  for (const [key, value] of Object.entries(updates)) {
-    const escaped = String(value).replace(/\\/g, '\\\\').replace(/\n/g, '\\n');
-    if (new RegExp(`^${key}=`, 'm').test(updated)) {
-      updated = updated.replace(new RegExp(`^${key}=.*$`, 'm'), `${key}=${escaped}`);
-    } else {
-      updated += `\n${key}=${escaped}`;
-    }
-  }
-  try {
-    fs.writeFileSync(envFile, updated, 'utf8');
-    // Recharger dotenv pour les prochains démarrages
-    require('dotenv').config({ path: envFile, override: true });
-    res.json({ ok: true, message: 'Configuration enregistrée. Redémarre le bot (afk restart).' });
-  } catch (e) {
-    res.status(500).json({ error: 'Impossible d\'écrire .env' });
-  }
+  res.json({ ok: true, restartRequired: result.restartRequired });
 });
 
 app.post('/api/bot/:action', (req, res) => {
