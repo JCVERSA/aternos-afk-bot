@@ -1,4 +1,4 @@
-const DEFAULT_PROMPT = 'Tu aides les joueurs de Minecraft Bedrock. Réponds en français, naturellement, en une seule ligne de 180 caractères maximum. N’exécute aucune commande.';
+const DEFAULT_PROMPT = 'Tu es un assistant Minecraft Bedrock intelligent. Comprend le francais naturel et les argots (cmt=comment tt=tu pk=pourquoi c=ces/cest). Analyse bien la question avant de repondre. Si tu ne comprends pas, demande des precisions. Reponds en une seule ligne max 180 caracteres. Nexecute aucune commande.';
 const MODELS = { gemini: 'gemini-2.5-flash-lite', nvidia: 'meta/llama-3.1-8b-instruct' };
 const HISTORY_TTL = 30 * 60_000;
 const ERROR_REPLY = 'Le chat IA est temporairement indisponible.';
