@@ -43,6 +43,7 @@ let session = null;
 let activeView = "apercu";
 let pollTimer;
 let actionTimer;
+let envFormLoaded = false;
 
 class RequestError extends Error {
   constructor(status, message) {
@@ -167,9 +168,10 @@ function renderStatus() {
   const allowed = { start: status?.configured && stopped, stop: running, restart: status?.configured && running };
   commandButtons.forEach((button) => { button.disabled = Boolean(session?.command) || !allowed[button.dataset.command]; });
 
-  // Load env form if on configuration view
-  if (activeView === "configuration") {
+  // Load env form if on configuration view (only once, not on every poll)
+  if (activeView === "configuration" && !envFormLoaded) {
     loadEnvForm();
+    envFormLoaded = true;
   }
 }
 
@@ -322,7 +324,12 @@ async function refresh() {
 
 function showView(focusHeading) {
   const hash = location.hash.slice(1);
-  activeView = views.has(hash) ? hash : "apercu";
+  const newView = views.has(hash) ? hash : "apercu";
+  // Reset env form loaded flag when leaving configuration view
+  if (activeView === "configuration" && newView !== "configuration") {
+    envFormLoaded = false;
+  }
+  activeView = newView;
   for (const name of views.keys()) byId(name).hidden = name !== activeView;
   navLinks.forEach((link) => {
     if (link.hash === `#${activeView}`) link.setAttribute("aria-current", "page");
