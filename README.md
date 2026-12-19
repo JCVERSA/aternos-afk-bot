@@ -10,11 +10,19 @@ Depuis le dépôt déjà cloné :
 bash scripts/install-afk.sh
 ```
 
-Une fois le script publié sur la branche `main`, tu pourras aussi l'installer à distance :
+Pour installer depuis ton dépôt GitHub privé, authentifie-toi avec `gh auth login`, puis clone le dépôt et lance le script :
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/GreenTeayn/aternos-afk-bot/main/scripts/install-afk.sh | bash
+gh repo clone JCVERSA/aternos-afk-bot && bash aternos-afk-bot/scripts/install-afk.sh
 ```
+
+Si tu passes le dépôt en public, l'installation distante en une ligne devient :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/JCVERSA/aternos-afk-bot/main/scripts/install-afk.sh | bash
+```
+
+Projet d'origine : [GreenTeayn/aternos-afk-bot](https://github.com/GreenTeayn/aternos-afk-bot).
 
 L'installeur vérifie Node.js ≥ 22 (et peut l'installer sous Debian/Ubuntu en root), installe les dépendances npm et crée `.env` (`chmod 600`) avec un jeton aléatoire `AFK_TOKEN`. Si `afk` est introuvable, ajoute `~/.local/bin` à ton `PATH` ou utilise `./afk.sh` depuis le dépôt.
 
