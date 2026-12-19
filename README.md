@@ -112,7 +112,7 @@ Voir aussi : [paramètres d’origine de Cloudflare Tunnel](https://developers.c
 - `afk start | stop | restart | status` — cycle de vie du processus
 - `afk logs [filtre]` — suivi des journaux en direct
 - `afk auth` — connexion Microsoft Bedrock dans le terminal ; `afk auth status` vérifie la présence d’une session locale, `afk auth --force` en demande une nouvelle
-- `afk env [list|set|get|unset|edit]` — édition sécurisée de `.env`
+- `afk env [list|set|get|unset|edit]` — gère `.env`. Le menu, `list` et `get` affichent les valeurs en clair, y compris les clés et le jeton du panneau : ne partage pas leur sortie.
 - `afk dashboard` — affiche ou ouvre l'URL du panneau local
 - `afk doctor` — vérifie Node.js, dépendances, `.env` et `AFK_TOKEN`
 - `afk update` (alias `afk up`) — récupère les mises à jour Git et réinstalle les dépendances si nécessaire

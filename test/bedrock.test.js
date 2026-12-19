@@ -253,12 +253,10 @@ test('Bedrock .ia NVIDIA : accès libre, troncature 180 car., aucune fuite dans 
   const cliStatus = await app.afk('status');
   assert.match(cliStatus, /chat IA\s*:\s*activé · NVIDIA NIM/);
   const list = await app.afk('env', 'list');
-  assert.match(list, /GEMINI_API_KEY/);
-  assert.match(list, /NVIDIA_API_KEY/);
-  for (const key of ['GEMINI_API_KEY', 'NVIDIA_API_KEY']) {
-    assert.match(await app.afk('env', 'get', key), /••••/);
-  }
-  assert.doesNotMatch(`${cliStatus}\n${list}`, /synthetic-nvidia-key|synthetic-gemini-unused/);
+  assert.match(list, /GEMINI_API_KEY.*synthetic-gemini-unused/);
+  assert.match(list, /NVIDIA_API_KEY.*synthetic-nvidia-key/);
+  assert.equal((await app.afk('env', 'get', 'NVIDIA_API_KEY')).trim(), 'synthetic-nvidia-key');
+  assert.doesNotMatch(cliStatus, /synthetic-nvidia-key|synthetic-gemini-unused|[a-f0-9]{64}\b/);
   server.send('afk_bot', '.ia auto-message ignoré');
   server.send('Charlie', '.ia secret-question');
   await waitFor(() => server.replies.length, 'Aucune réponse NVIDIA');

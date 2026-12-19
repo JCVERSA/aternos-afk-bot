@@ -85,15 +85,12 @@ is_ai_api_key() {
   [[ "$1" == GEMINI_API_KEY || "$1" == NVIDIA_API_KEY ]]
 }
 
-env_masked() {
+env_display() {
   local v; v="$(env_value "$1")"
-  [ -z "${v}" ] && { printf "${C_DIM}(non réglée)${C_RESET}"; return 0; }
-  if is_ai_api_key "$1"; then
-    printf '••••••••'
-  elif [[ "$1" == AFK_TOKEN || "$1" == PASSWORD ]]; then
-    printf "••••••••${C_DIM}(%s caractères)${C_RESET}" "${#v}"
-  else
+  if [ -n "${v}" ]; then
     printf '%s' "${v}"
+  else
+    printf "${C_DIM}(non réglée)${C_RESET}"
   fi
 }
 
@@ -297,12 +294,16 @@ cmd_status() {
   else
     printf ' intervalle : %sms (saut %sms)\n' "$(env_value AFK_INTERVAL_MS)" "$(env_value AFK_JUMP_DURATION_MS)"
   fi
-  printf ' serveur    : %s:%s\n' "$(env_masked HOST)" "${mc_port:-${default_port}}"
+  printf ' serveur    : %s:%s\n' "$(env_display HOST)" "${mc_port:-${default_port}}"
   if [ "${edition}" != bedrock ] || [ "$(bedrock_auth_mode)" = offline ]; then
     local username; username="$(env_value USERNAME)"
     printf ' username   : %s\n' "${username:-AFK_Bot}"
   fi
-  printf " jeton      : %s\n" "$(env_masked AFK_TOKEN)"
+  if [ -n "$(env_value AFK_TOKEN)" ]; then
+    printf ' jeton      : configuré\n'
+  else
+    printf ' jeton      : non réglé\n'
+  fi
   if [ -f "${LOG_FILE}" ]; then info "log : ${LOG_FILE}"; fi
 }
 
@@ -326,7 +327,7 @@ cmd_env() {
       local line k desc
       for line in "${ENV_KEYS[@]}"; do
         k="${line%%|*}"; desc="${line#*|}"
-        printf " ${C_BOLD}%-24s${C_RESET} = %s\n    ${C_DIM}%s${C_RESET}\n" "${k}" "$(env_masked "${k}")" "${desc}"
+        printf " ${C_BOLD}%-24s${C_RESET} = %s\n    ${C_DIM}%s${C_RESET}\n" "${k}" "$(env_display "${k}")" "${desc}"
       done
       ;;
     set)
@@ -339,7 +340,7 @@ cmd_env() {
     get)
       [ $# -ge 2 ] || die "Usage : ${0##*/} env get CLE"
       is_allowed_key "$2" || die "Clé non autorisée : $2"
-      if is_ai_api_key "$2"; then env_masked "$2"; else env_value "$2"; fi
+      env_value "$2"
       printf '\n'
       ;;
     unset)
@@ -360,7 +361,7 @@ cmd_env() {
         local i=1 line k
         for line in "${ENV_KEYS[@]}"; do
           k="${line%%|*}"
-          printf " ${C_BOLD}%2d)${C_RESET} %-24s %s\n" "${i}" "${k}" "$(env_masked "${k}")"
+          printf " ${C_BOLD}%2d)${C_RESET} %-24s %s\n" "${i}" "${k}" "$(env_display "${k}")"
           i=$((i + 1))
         done
         echo "  0) Terminer"
