@@ -2,7 +2,9 @@ const path = require('node:path');
 const { createHash, randomBytes, timingSafeEqual } = require('node:crypto');
 const express = require('express');
 const home = path.resolve(process.env.AFK_HOME || __dirname);
-require('dotenv').config({ path: path.join(home, '.env') });
+// .env edited via `afk env` is authoritative: ignore generic shell variables
+// such as PORT or USERNAME that would otherwise shadow the bot's settings.
+require('dotenv').config({ path: path.join(home, '.env'), override: true });
 
 function integer(key, fallback, min, max) {
   const value = process.env[key] || String(fallback);

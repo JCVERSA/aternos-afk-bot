@@ -30,7 +30,34 @@ afk status
 afk dashboard
 ```
 
-Le panneau écoute uniquement sur `http://127.0.0.1:3000` (modifiable via `HTTP_PORT`) et demande le jeton `AFK_TOKEN` présent dans `.env`.
+Le panneau écoute uniquement sur `http://127.0.0.1:3000` (modifiable via `HTTP_PORT`) et demande le jeton `AFK_TOKEN` présent dans `.env`. Les valeurs de `.env` sont prioritaires sur les variables d’environnement du shell (par exemple `PORT` ou `USERNAME`). Sur un VPS sans interface graphique, tu peux [ouvrir le panneau depuis ton navigateur avec Cloudflare Tunnel](#accéder-au-panneau-sur-un-vps-avec-cloudflare-tunnel).
+
+## Accéder au panneau sur un VPS avec Cloudflare Tunnel
+
+Lance `afk start` sur le VPS. Le panneau n’a pas besoin d’interface graphique : ton navigateur se connectera au tunnel, et `cloudflared`, lancé sur le même VPS, joindra le panneau en local. **N’ouvre pas le port `3000` dans le pare-feu.** Avant de publier la route, protège le sous-domaine entier avec **Cloudflare Access** et limite l’accès aux comptes autorisés. Garde le jeton `AFK_TOKEN` pour te connecter au panneau.
+
+Dans Cloudflare Zero Trust, ajoute ou modifie la route du tunnel :
+
+| Champ | Valeur |
+| --- | --- |
+| Nom d’hôte public | `afk.example.com` (remplace-le par ton sous-domaine) |
+| URL du service | `http://127.0.0.1:3000` |
+| **Additional application settings → HTTP → HTTP Host Header** | **`127.0.0.1:3000`** (sans `http://`) |
+
+Si tu gères le tunnel par fichier YAML, ajoute cette règle sous `ingress:`, avant la règle de secours finale, puis redémarre `cloudflared` :
+
+```yaml
+  - hostname: afk.example.com
+    service: http://127.0.0.1:3000
+    originRequest:
+      httpHostHeader: "127.0.0.1:3000"
+```
+
+Si tu as changé `HTTP_PORT`, utilise le même port dans l’URL du service et dans **HTTP Host Header**. Ouvre ensuite `https://afk.example.com` dans ton navigateur. Ne saisis jamais ton jeton sur une page en HTTP.
+
+**Tu vois `403 Forbidden` ?** Par défaut, le tunnel transmet le nom public dans l’en-tête `Host`, mais le panneau n’accepte que l’adresse locale. Vérifie d’abord que **HTTP Host Header** est bien renseigné et ne contient ni le sous-domaine public ni `http://`. Pour vérifier que le panneau répond sur le VPS, lance `curl -fsS http://127.0.0.1:3000/health` (adapte le port au besoin). Si le panneau répond et que c’est Cloudflare Access qui affiche le refus, vérifie que ton compte est autorisé par sa règle d’accès.
+
+Voir aussi : [paramètres d’origine de Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/origin-parameters/).
 
 ## Commandes CLI
 
