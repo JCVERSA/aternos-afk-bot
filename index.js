@@ -255,7 +255,7 @@ app.use((req, res, next) => {
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
-    'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
   });
   if (req.method === 'POST' && (req.get('X-AFK-Request') !== '1' || !req.is('application/json'))) {
     return res.status(403).json({ error: 'Requête refusée' });

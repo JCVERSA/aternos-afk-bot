@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#11151a">
   <title>AFK Bot — Console Aternos</title>
   <link rel="stylesheet" href="/dashboard.css">
+  <script src="/liquid-glass.js" defer></script>
   <script src="/dashboard.js" defer></script>
 </head>
 <body>
@@ -29,7 +30,7 @@
   </svg>
 
   <main id="auth-screen" class="auth-screen" aria-labelledby="login-title">
-    <section class="auth-card panel">
+    <section class="auth-card liquid-glass">
       <div class="brand"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-mark"/></svg></span><span>AFK Bot<small>Aternos</small></span></div>
       <h1 id="login-title">Connexion</h1>
       <p id="session-check" class="muted" role="status">Vérification de la session…</p>
@@ -72,7 +73,7 @@
 
         <section id="apercu" aria-labelledby="overview-title">
           <h1 id="overview-title" tabindex="-1">Vue d’ensemble</h1>
-          <section id="bot-panel" class="panel bot-panel" aria-labelledby="bot-title" data-tone="neutral">
+          <section id="bot-panel" class="bot-panel liquid-glass" aria-labelledby="bot-title" data-tone="neutral">
             <div class="bot-head">
               <div>
                 <h2 id="bot-title" class="eyebrow muted">Connexion Minecraft</h2>
@@ -101,7 +102,7 @@
 
           <section class="metrics-section" aria-labelledby="metrics-title">
             <div class="section-heading"><h2 id="metrics-title">Métriques du processus</h2><span class="muted">Toutes les 5 s</span></div>
-            <dl class="metrics panel">
+            <dl class="metrics liquid-glass">
               <div class="metric"><dt>Temps d’activité</dt><dd id="metric-uptime">—</dd><dd class="metric-note">Depuis le lancement</dd></div>
               <div class="metric"><dt>Mémoire résidente</dt><dd id="metric-rss">—</dd><dd class="metric-note">Mémoire totale du processus</dd></div>
               <div class="metric"><dt>Tas JavaScript</dt><dd id="metric-heap">—</dd><dd class="metric-note">Mémoire des objets JS</dd></div>
@@ -130,7 +131,7 @@
               </form>
             </section>
 
-            <section class="runtime panel" aria-labelledby="runtime-title">
+            <section class="runtime liquid-glass" aria-labelledby="runtime-title">
               <h2 id="runtime-title">Configuration active</h2>
               <div class="runtime-group">
                 <h3>Serveur Minecraft</h3>
