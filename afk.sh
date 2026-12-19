@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
 # ============================================================================
 #  afk — CLI du bot Aternos AFK et de son panneau web local
-#    afk start | stop | restart | status | logs [filtre] | setup | env | dashboard | doctor | version
+#    afk start | stop | restart | status | logs [filtre] | setup | env | dashboard | doctor | version | update | uninstall
 # ============================================================================
 set -euo pipefail
 
 AFK_SRC="${BASH_SOURCE[0]}"
+AFK_INVOKED_AS=""
+if [[ "${AFK_SRC}" == */* ]] && [ -L "${AFK_SRC}" ]; then
+  AFK_INVOKED_AS="$(cd "$(dirname "${AFK_SRC}")" && pwd)/$(basename "${AFK_SRC}")"
+fi
 while [ -L "${AFK_SRC}" ]; do
   AFK_DIR="$(cd "$(dirname "${AFK_SRC}")" && pwd)"
   AFK_SRC="$(readlink "${AFK_SRC}")"
   case "${AFK_SRC}" in /*) ;; *) AFK_SRC="${AFK_DIR}/${AFK_SRC}" ;; esac
 done
-AFK_SCRIPT_DIR="$(cd "$(dirname "${AFK_SRC}")" && pwd)"
+AFK_SCRIPT_DIR="$(cd "$(dirname "${AFK_SRC}")" && pwd -P)"
 
 if [ -f "${AFK_SCRIPT_DIR}/package.json" ]; then
   APP_DIR="${AFK_SCRIPT_DIR}"
@@ -122,9 +126,15 @@ supervisor_pid() {
 }
 
 cmd_setup() {
+  local force=0
+  case "${1:-}" in
+    "") ;;
+    --force|-f) force=1 ;;
+    *) die "Usage : ${0##*/} setup [--force]" ;;
+  esac
   hdr "Setup AFK Bot"
   command -v node >/dev/null 2>&1 || die "node introuvable — installe Node.js ≥ 22"
-  if [ -d "${APP_DIR}/node_modules/mineflayer" ] && [ -d "${APP_DIR}/node_modules/express" ] && [ -d "${APP_DIR}/node_modules/dotenv" ]; then
+  if [ "${force}" -eq 0 ] && [ -d "${APP_DIR}/node_modules/mineflayer" ] && [ -d "${APP_DIR}/node_modules/express" ] && [ -d "${APP_DIR}/node_modules/dotenv" ]; then
     ok "Dépendances déjà présentes"
   else
     local mem="${AFK_NPM_MEMORY_MB:-384}"
@@ -350,6 +360,66 @@ cmd_version() {
   printf "  Node   : %s\n" "$(node -v 2>/dev/null || echo '?')"
 }
 
+cmd_update() {
+  if [ $# -eq 1 ] && { [ "$1" = "-h" ] || [ "$1" = "--help" ]; }; then
+    printf 'Usage : %s update (ou %s up)\n' "${0##*/}" "${0##*/}"
+    printf 'Met à jour depuis Git (fast-forward uniquement), réinstalle les dépendances si besoin et redémarre si le bot tournait.\n'
+    return 0
+  elif [ $# -gt 0 ]; then
+    die "Usage : ${0##*/} update (ou ${0##*/} up)"
+  fi
+
+  hdr "Mise à jour de AFK Bot"
+  command -v git >/dev/null 2>&1 || die "git introuvable — impossible de mettre à jour."
+  [ -e "${APP_DIR}/.git" ] || die "Cette installation n'est pas un dépôt Git — réinstalle-la avec scripts/install-afk.sh."
+  local status branch remote upstream_branch old_head new_head was_running=0 pid cli_bin changed_files
+  status="$(git -C "${APP_DIR}" status --porcelain --untracked-files=normal)" || die "Impossible de vérifier l'état du dépôt."
+  [ -z "${status}" ] || die "Modifications locales détectées dans ${APP_DIR} — mets-les de côté avant de mettre à jour."
+  branch="$(git -C "${APP_DIR}" symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
+  [ -n "${branch}" ] || die "HEAD détachée dans ${APP_DIR} — bascule sur une branche (ex. git checkout main) avant de mettre à jour."
+  remote="$(git -C "${APP_DIR}" config --get "branch.${branch}.remote" 2>/dev/null || true)"
+  [ -n "${remote}" ] || remote="origin"
+  upstream_branch="$(git -C "${APP_DIR}" config --get "branch.${branch}.merge" 2>/dev/null || true)"
+  upstream_branch="${upstream_branch:-refs/heads/${branch}}"
+  old_head="$(git -C "${APP_DIR}" rev-parse HEAD)"
+
+  info "Récupération de ${remote}/${upstream_branch#refs/heads/}..."
+  git -C "${APP_DIR}" fetch -- "${remote}" "${upstream_branch}" || die "Échec de la récupération depuis le dépôt distant."
+  git -C "${APP_DIR}" merge --ff-only --no-autostash --no-overwrite-ignore FETCH_HEAD || die "Mise à jour refusée : le fast-forward ne peut pas être appliqué sans conflit."
+
+  new_head="$(git -C "${APP_DIR}" rev-parse HEAD)"
+  if [ "${old_head}" = "${new_head}" ]; then
+    ok "Déjà à jour : $(git -C "${APP_DIR}" log -1 --format='%h %s')"
+    return 0
+  fi
+
+  cli_bin="${APP_DIR}/afk.sh"
+  [ -f "${cli_bin}" ] || die "CLI introuvable après la mise à jour Git."
+
+  changed_files="$(git -C "${APP_DIR}" diff --name-only "${old_head}" "${new_head}" -- package.json package-lock.json)" || die "Impossible de vérifier les changements de dépendances."
+  if pid="$(supervisor_pid)"; then
+    was_running=1
+    cmd_stop
+  fi
+
+  if [ -n "${changed_files}" ]; then
+    info "Dépendances modifiées — mise à jour npm..."
+    bash "${cli_bin}" setup --force || die "Code mis à jour, mais l’installation npm a échoué. Relance ${0##*/} setup --force avant de démarrer."
+  fi
+
+  if [ "${was_running}" -eq 1 ]; then
+    bash "${cli_bin}" start || die "Code mis à jour, mais le redémarrage a échoué. Consulte ${LOG_FILE}."
+  fi
+  ok "Mise à jour : $(git -C "${APP_DIR}" rev-parse --short "${old_head}") -> $(git -C "${APP_DIR}" log -1 --format='%h %s')"
+}
+
+cmd_uninstall() {
+  local script="${APP_DIR}/scripts/uninstall-afk.sh"
+  [ -f "${script}" ] || die "Script de désinstallation introuvable : ${script}"
+  export AFK_INVOKED_AS
+  exec bash "${script}" "$@"
+}
+
 cmd_help() {
   cat <<EOF
 ${C_BOLD}afk${C_RESET} — Gestionnaire Aternos AFK Bot
@@ -359,11 +429,13 @@ ${C_BOLD}afk${C_RESET} — Gestionnaire Aternos AFK Bot
   ${C_CYAN}afk restart${C_RESET}            Redémarre
   ${C_CYAN}afk status${C_RESET}             État du processus et du panneau
   ${C_CYAN}afk logs [filtre]${C_RESET}      Logs en direct (filtre texte optionnel)
-  ${C_CYAN}afk setup${C_RESET}              Installe les dépendances npm
+  ${C_CYAN}afk setup [--force]${C_RESET}    Installe ou réinstalle les dépendances npm
   ${C_CYAN}afk env [list|set|get|unset|edit]${C_RESET}  Gère .env
   ${C_CYAN}afk dashboard${C_RESET}          Affiche / ouvre http://127.0.0.1:$(http_port)
   ${C_CYAN}afk doctor${C_RESET}             Diagnostic complet
   ${C_CYAN}afk version${C_RESET}            Version du dépôt et de Node.js
+  ${C_CYAN}afk update | afk up${C_RESET}    Met à jour depuis Git (fast-forward uniquement) et redémarre si besoin
+  ${C_CYAN}afk uninstall${C_RESET}          Arrête le bot et retire le lien CLI (dossier et données conservés)
 EOF
 }
 
@@ -378,5 +450,7 @@ case "${1:-help}" in
   dashboard) shift || true; cmd_dashboard "$@" ;;
   doctor)    shift || true; cmd_doctor "$@" ;;
   version)   shift || true; cmd_version "$@" ;;
+  update|up) shift || true; cmd_update "$@" ;;
+  uninstall) shift || true; cmd_uninstall "$@" ;;
   help|*)    cmd_help ;;
 esac

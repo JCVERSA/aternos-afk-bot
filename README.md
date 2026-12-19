@@ -39,3 +39,25 @@ Le panneau écoute uniquement sur `http://127.0.0.1:3000` (modifiable via `HTTP_
 - `afk env [list|set|get|unset|edit]` — édition sécurisée de `.env`
 - `afk dashboard` — affiche ou ouvre l'URL du panneau local
 - `afk doctor` — vérifie Node.js, dépendances, `.env` et `AFK_TOKEN`
+- `afk update` (alias `afk up`) — récupère les mises à jour Git et réinstalle les dépendances si nécessaire
+- `afk uninstall` — arrête le bot et le panneau, puis retire le lien de cette installation
+
+## Mise à jour
+
+```bash
+afk update   # ou : afk up
+```
+
+La commande suit la branche distante configurée (par défaut, la branche du même nom sur `origin`). Elle n’applique que les mises à jour *fast-forward* : elle refuse les historiques divergents et les modifications locales, sans écraser `.env`, les journaux ni les données. Si le code est déjà à jour, elle ne redémarre rien. Sinon, elle réinstalle les dépendances si `package.json` ou `package-lock.json` a changé, puis relance le bot seulement s’il tournait avant la mise à jour.
+
+Si l’installation npm échoue, corrige l’erreur puis relance `afk setup --force` avant `afk start`. Si tu as démarré le bot avec un `AFK_HOME` personnalisé, utilise la même valeur pour la mise à jour.
+
+## Désinstallation
+
+```bash
+afk uninstall
+```
+
+Le dossier d’installation, `.env`, les journaux et les dépendances sont conservés. Si `afk` n’est pas dans ton `PATH`, lance `./afk.sh uninstall` depuis le dossier d’installation. Si tu avais défini `AFK_HOME` au démarrage, utilise la même valeur pour retrouver le fichier PID. Si tu lances `./afk.sh` avec un lien installé dans un dossier personnalisé, indique aussi `AFK_BIN_DIR`.
+
+Pour remettre la commande `afk` en place, relance `bash scripts/install-afk.sh` depuis le dossier conservé.
