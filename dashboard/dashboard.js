@@ -26,6 +26,10 @@ const aiStates = new Map([
   ["unsupported", "Version non prise en charge (Bedrock 1.20.80 uniquement)"]
 ]);
 const aiProviders = new Map([["gemini", "Gemini"], ["nvidia", "NVIDIA NIM"]]);
+const aiModels = {
+  nvidia: ["nvidia/nemotron-3.5-lightning-30b-a3b", "meta/llama-3.1-8b-instruct"],
+  gemini: ["gemini-2.5-flash-lite"]
+};
 const commands = {
   start: ["Démarrage…", "Démarrage demandé."],
   stop: ["Arrêt…", "Arrêt demandé."],
@@ -144,10 +148,100 @@ function renderStatus() {
     node.dataset.empty = String(value === dash);
   });
 
+  // Model selection change
+  const modelSelect = document.getElementById('aiModel');
+  if (modelSelect) {
+    modelSelect.addEventListener('change', async () => {
+      const selectedValue = modelSelect.value;
+      try {
+        await request('/api/ai/model', { model: selectedValue });
+        message('action-message', 'Modèle mis à jour', 'ok');
+      } catch (error) {
+        message('action-message', 'Erreur mise à jour modèle: ' + error.message, 'bad');
+      }
+    });
+  }
+
   const stopped = state === "stopped" || state === "disconnected";
   const running = states.has(state) && !stopped && state !== "stopping";
   const allowed = { start: status?.configured && stopped, stop: running, restart: status?.configured && running };
   commandButtons.forEach((button) => { button.disabled = Boolean(session?.command) || !allowed[button.dataset.command]; });
+
+  // Load env form if on configuration view
+  if (activeView === "configuration") {
+    loadEnvForm();
+  }
+}
+
+async function loadEnvForm() {
+  const grid = document.getElementById('env-grid');
+  if (!grid) return;
+  try {
+    const data = await request('/api/env');
+    if (!data || !data.env) return;
+    renderEnvForm(grid, data.env);
+  } catch (error) {
+    message('env-message', 'Erreur chargement config: ' + error.message, 'bad');
+  }
+}
+
+function renderEnvForm(grid, env) {
+  const editableKeys = [
+    'EDITION', 'HOST', 'PORT', 'USERNAME', 'VERSION',
+    'BEDROCK_AUTH', 'BEDROCK_AI_ENABLED', 'BEDROCK_AI_PROVIDER', 'BEDROCK_AI_MODEL',
+    'BEDROCK_AI_PLAYERS', 'BEDROCK_AI_ALLOW_ALL', 'BEDROCK_AI_PROMPT',
+    'AFK_INTERVAL_MS', 'AFK_JUMP_DURATION_MS',
+    'RECONNECT_ENABLED', 'RECONNECT_BASE_DELAY_MS', 'RECONNECT_MAX_DELAY_MS', 'RECONNECT_MAX_ATTEMPTS',
+    'HTTP_PORT'
+  ];
+  const labels = {
+    EDITION: 'Édition (java/bedrock)', HOST: 'Hôte serveur', PORT: 'Port (vide = auto)',
+    USERNAME: 'Nom du bot', VERSION: 'Version (vide = auto)',
+    BEDROCK_AUTH: 'Auth Bedrock (microsoft/offline)', BEDROCK_AI_ENABLED: 'Chat IA activé (true/false)',
+    BEDROCK_AI_PROVIDER: 'Fournisseur IA (gemini/nvidia)', BEDROCK_AI_MODEL: 'Modèle IA',
+    BEDROCK_AI_PLAYERS: 'Joueurs autorisés (virgules)', BEDROCK_AI_ALLOW_ALL: 'Tous joueurs (true/false)',
+    BEDROCK_AI_PROMPT: 'Prompt personnalisé',
+    AFK_INTERVAL_MS: 'Intervalle sauts (ms)', AFK_JUMP_DURATION_MS: 'Durée saut (ms)',
+    RECONNECT_ENABLED: 'Reconnexion auto (true/false)', RECONNECT_BASE_DELAY_MS: 'Délai base (ms)',
+    RECONNECT_MAX_DELAY_MS: 'Délai max (ms)', RECONNECT_MAX_ATTEMPTS: 'Tentatives max (0=infini)',
+    HTTP_PORT: 'Port panneau (défaut 3000)'
+  };
+  const sensitiveKeys = ['GEMINI_API_KEY', 'NVIDIA_API_KEY', 'AFK_TOKEN'];
+  let html = '';
+  for (const key of editableKeys) {
+    const value = env[key] ?? '';
+    const isSensitive = sensitiveKeys.includes(key);
+    html += `<div class="env-field"><label for="env-${key}">${labels[key] || key}</label><input type="${isSensitive ? 'password' : 'text'}" id="env-${key}" name="${key}" value="${escapeHtml(value)}" ${isSensitive ? 'autocomplete="new-password"' : ''}></div>`;
+  }
+  grid.innerHTML = html;
+
+  const form = document.getElementById('env-form');
+  if (form) {
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const formData = new FormData(form);
+      const updates = {};
+      for (const [key, value] of formData.entries()) {
+        updates[key] = value;
+      }
+      try {
+        await request('/api/env', updates);
+        message('env-message', 'Configuration enregistrée. Redémarre le bot (afk restart).', 'ok');
+      } catch (error) {
+        message('env-message', 'Erreur sauvegarde: ' + error.message, 'bad');
+      }
+    };
+    const resetBtn = document.getElementById('env-reset');
+    if (resetBtn) {
+      resetBtn.onclick = () => loadEnvForm();
+    }
+  }
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
 }
 
 function renderLogs(lines) {

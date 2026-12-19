@@ -1,4 +1,5 @@
 const path = require('node:path');
+const fs = require('node:fs');
 const { createHash, randomBytes, timingSafeEqual } = require('node:crypto');
 const { Worker } = require('node:worker_threads');
 const express = require('express');
@@ -308,6 +309,51 @@ app.get('/api/status', (_req, res) => {
   });
 });
 app.get('/api/logs', (_req, res) => res.json({ lines }));
+
+app.get('/api/env', (_req, res) => {
+  const envFile = path.join(__dirname, '.env');
+  let envContent = '';
+  try {
+    envContent = fs.readFileSync(envFile, 'utf8');
+  } catch {
+    return res.status(500).json({ error: 'Impossible de lire .env' });
+  }
+  const env = {};
+  for (const line of envContent.split('\n')) {
+    const m = line.match(/^([A-Z_][A-Z0-9_]*)=(.*)$/);
+    if (m) env[m[1]] = m[2];
+  }
+  res.json({ env });
+});
+
+app.post('/api/env', (req, res) => {
+  const updates = req.body || {};
+  const envFile = path.join(__dirname, '.env');
+  let envContent = '';
+  try {
+    envContent = fs.readFileSync(envFile, 'utf8');
+  } catch {
+    return res.status(500).json({ error: 'Impossible de lire .env' });
+  }
+  let updated = envContent;
+  for (const [key, value] of Object.entries(updates)) {
+    const escaped = String(value).replace(/\\/g, '\\\\').replace(/\n/g, '\\n');
+    if (new RegExp(`^${key}=`, 'm').test(updated)) {
+      updated = updated.replace(new RegExp(`^${key}=.*$`, 'm'), `${key}=${escaped}`);
+    } else {
+      updated += `\n${key}=${escaped}`;
+    }
+  }
+  try {
+    fs.writeFileSync(envFile, updated, 'utf8');
+    // Recharger dotenv pour les prochains démarrages
+    require('dotenv').config({ path: envFile, override: true });
+    res.json({ ok: true, message: 'Configuration enregistrée. Redémarre le bot (afk restart).' });
+  } catch (e) {
+    res.status(500).json({ error: 'Impossible d\'écrire .env' });
+  }
+});
+
 app.post('/api/bot/:action', (req, res) => {
   const action = req.params.action;
   if (!['start', 'stop', 'restart'].includes(action)) return res.sendStatus(404);
@@ -321,6 +367,28 @@ app.post('/api/bot/:action', (req, res) => {
     }
   } else stop(action === 'restart');
   res.json({ ok: true });
+});
+app.post('/api/ai/model', (req, res) => {
+  const { model } = req.body;
+  if (!model) return res.status(400).json({ error: 'Modèle requis' });
+  const envFile = path.join(__dirname, '.env');
+  let envContent = '';
+  try {
+    envContent = fs.readFileSync(envFile, 'utf8');
+  } catch {
+    return res.status(500).json({ error: 'Impossible de lire .env' });
+  }
+  // Mise à jour ou ajout de BEDROCK_AI_MODEL
+  const updated = envContent.replace(/^BEDROCK_AI_MODEL=.*/m, `BEDROCK_AI_MODEL=${model.trim()}`) || envContent + `\nBEDROCK_AI_MODEL=${model.trim()}`;
+  try {
+    fs.writeFileSync(envFile, updated, 'utf8');
+    // Mise à jour en mémoire pour que le bot prenne effet immédiatement
+    process.env.BEDROCK_AI_MODEL = model.trim();
+    // Note : un redémarrage complet ('afk restart') est recommandé pour que tous les workers prennent effet
+    res.json({ ok: true, message: 'Modèle mis à jour. Redémarre le bot avec « afk restart » pour prendre effet.' });
+  } catch (e) {
+    res.status(500).json({ error: 'Impossible d’écrire .env' });
+  }
 });
 app.use((error, _req, res, _next) => {
   const status = error.status === 413 ? 413 : error.status === 400 ? 400 : 500;

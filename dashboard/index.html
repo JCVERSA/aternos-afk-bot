@@ -123,7 +123,15 @@
             <h1 id="config-title" tabindex="-1">Configuration</h1>
             <p>Consulte les paramètres du serveur et du bot.</p>
           </div>
-          <div class="notice config-note"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><p><strong>Lecture seule.</strong> Lance <code>afk env</code> dans ton terminal pour modifier les paramètres, puis redémarre le bot.</p></div>
+          <div class="notice config-note"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><p>Modifie les variables ci-dessous, puis clique sur <strong>Enregistrer</strong>. Un redémarrage (<code>afk restart</code>) est nécessaire pour appliquer les changements.</p></div>
+          <form id="env-form" class="env-form">
+            <div class="env-grid" id="env-grid"></div>
+            <div class="env-actions">
+              <button type="submit" class="button button-primary">Enregistrer</button>
+              <button type="button" id="env-reset" class="button">Annuler</button>
+            </div>
+          </form>
+          <div id="env-message" class="notice" role="status" hidden></div>
           <div class="config-grid">
             <section class="panel config-panel" aria-labelledby="server-title">
               <h2 id="server-title"><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg> Serveur Minecraft</h2>
@@ -158,6 +166,7 @@
               <dl>
                 <div><dt>État</dt><dd data-config="aiState">—</dd></div>
                 <div><dt>Fournisseur</dt><dd data-config="aiProvider">—</dd></div>
+                <div><dt>Modèle</dt><dd><select id="aiModel" data-config="aiModel"><option value="nvidia/nemotron-3.5-lightning-30b-a3b">Nemotron Lightning</option><option value="meta/llama-3.1-8b-instruct">Llama 3.1 8B</option><option value="gemini-2.5-flash-lite">Gemini Flash</option></select></dd></div>
               </dl>
             </section>
           </div>
