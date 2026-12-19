@@ -162,18 +162,31 @@ fi
 
 hdr "Commande CLI"
 chmod +x "${AFK_REPO_DIR}/afk.sh"
-BIN_DIR="${AFK_BIN_DIR:-${HOME}/.local/bin}"
+if [ -n "${AFK_BIN_DIR:-}" ]; then
+  BIN_DIR="${AFK_BIN_DIR}"
+elif [ "$(id -u)" -eq 0 ] && [[ ":${PATH}:" == *":/usr/local/bin:"* ]]; then
+  BIN_DIR="/usr/local/bin"
+else
+  BIN_DIR="${HOME}/.local/bin"
+fi
 mkdir -p "${BIN_DIR}"
 INSTALL_BIN="${BIN_DIR}/afk"
 if [ -L "${INSTALL_BIN}" ] && [ "$(readlink "${INSTALL_BIN}")" = "${AFK_REPO_DIR}/afk.sh" ]; then
-  ok "Commande afk déjà liée"
+  ok "Commande afk déjà liée (${INSTALL_BIN})"
 elif [ -e "${INSTALL_BIN}" ] || [ -L "${INSTALL_BIN}" ]; then
   die "${INSTALL_BIN} existe déjà — choisis un autre répertoire avec AFK_BIN_DIR."
 else
   ln -sT "${AFK_REPO_DIR}/afk.sh" "${INSTALL_BIN}"
   ok "Commande afk liée dans ${INSTALL_BIN}"
 fi
-case ":${PATH}:" in *":${BIN_DIR}:"*) ;; *) info "Ajoute ce répertoire au PATH : ${BIN_DIR}" ;; esac
+case ":${PATH}:" in
+  *":${BIN_DIR}:"*) ;;
+  *)
+    warn "${BIN_DIR} n'est pas dans ton PATH actuel."
+    info "Lance dans cette session : export PATH=\"${BIN_DIR}:\$PATH\""
+    info "Ou utilise directement : ${AFK_REPO_DIR}/afk.sh <commande>"
+    ;;
+esac
 
 hdr "Installation terminée"
 cat <<EOF

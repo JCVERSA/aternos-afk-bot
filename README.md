@@ -18,7 +18,7 @@ bash scripts/install-afk.sh
 
 Projet d'origine : [GreenTeayn/aternos-afk-bot](https://github.com/GreenTeayn/aternos-afk-bot).
 
-L'installeur vérifie Node.js ≥ 22 (et peut l'installer sous Debian/Ubuntu en root), installe les dépendances npm et crée `.env` (`chmod 600`) avec un jeton aléatoire `AFK_TOKEN`. Si `afk` est introuvable, ajoute `~/.local/bin` à ton `PATH` ou utilise `./afk.sh` depuis le dépôt.
+L'installeur vérifie Node.js ≥ 22 (et peut l'installer sous Debian/Ubuntu en root), installe les dépendances npm, lie la commande `afk` dans `/usr/local/bin` (en root) ou `~/.local/bin` (sinon), et crée `.env` (`chmod 600`) avec un jeton aléatoire `AFK_TOKEN`. Si `afk` est introuvable en utilisateur non-root, ajoute `~/.local/bin` à ton `PATH` (`export PATH="$HOME/.local/bin:$PATH"`) ou utilise `./afk.sh` depuis le dépôt.
 
 ## Configuration et usage
 

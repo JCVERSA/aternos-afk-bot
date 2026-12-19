@@ -44,11 +44,11 @@ if [ -f "${pid_file}" ]; then
 fi
 
 removed=0
-for link in "${AFK_BIN_DIR:-${HOME}/.local/bin}/afk" "${AFK_INVOKED_AS:-}"; do
+for link in "${AFK_BIN_DIR:+${AFK_BIN_DIR}/afk}" /usr/local/bin/afk "${HOME}/.local/bin/afk" "${AFK_INVOKED_AS:-}"; do
   [ "${link##*/}" = afk ] && [ -L "${link}" ] || continue
   # The installer writes an absolute symlink to this exact checkout.
   if [ "$(readlink -- "${link}")" = "${app_dir}/afk.sh" ]; then
-    rm -- "${link}"
+    rm -- "${link}" || die "Impossible de supprimer le lien ${link} (permissions insuffisantes ?)."
     printf 'Lien retiré : %s\n' "${link}"
     removed=1
   fi
