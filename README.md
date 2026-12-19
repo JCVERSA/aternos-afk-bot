@@ -4,22 +4,16 @@ Bot Minecraft AFK (Mineflayer) pour garder un serveur Aternos en ligne, avec com
 
 ## Installation rapide
 
-Depuis le dépôt déjà cloné :
-
-```bash
-bash scripts/install-afk.sh
-```
-
-Pour installer depuis ton dépôt GitHub privé, authentifie-toi avec `gh auth login`, puis clone le dépôt et lance le script :
-
-```bash
-gh repo clone JCVERSA/aternos-afk-bot && bash aternos-afk-bot/scripts/install-afk.sh
-```
-
-Si tu passes le dépôt en public, l'installation distante en une ligne devient :
+Sur le serveur :
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/JCVERSA/aternos-afk-bot/main/scripts/install-afk.sh | bash
+```
+
+Pour installer depuis un dépôt déjà cloné :
+
+```bash
+bash scripts/install-afk.sh
 ```
 
 Projet d'origine : [GreenTeayn/aternos-afk-bot](https://github.com/GreenTeayn/aternos-afk-bot).
