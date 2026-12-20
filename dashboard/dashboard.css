@@ -348,28 +348,211 @@ button.brand-mark:active { transform: scale(0.92); transition-duration: 90ms; }
   display: grid;
   place-items: center;
   padding: 28px 20px;
+  animation: auth-screen-fade 600ms var(--ease-expo);
 }
+@keyframes auth-screen-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 .auth-card {
   width: min(100%, 444px);
   padding: var(--shell-pad);
   border-radius: var(--shell-radius);
+  animation: auth-card-enter 700ms var(--ease-expo);
 }
+@keyframes auth-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .auth-core {
   padding: 30px 28px 28px;
   border-radius: var(--glass-radius);
   background: rgba(6, 13, 27, 0.62);
   border: 1px solid rgba(214, 235, 255, 0.09);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  position: relative;
+  overflow: hidden;
 }
+
+/* Effet de brillance subtile au survol de la carte */
+.auth-core::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(circle at center, rgba(102, 212, 245, 0.08), transparent 60%);
+  opacity: 0;
+  transition: opacity 800ms var(--ease-expo);
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .auth-card:hover .auth-core::before {
+    opacity: 1;
+  }
+}
+
 .auth-core .view-index { margin-top: 28px; }
-.auth-card h1 { margin: 8px 0 10px; font-size: clamp(2.35rem, 6vw, 3rem); }
-.auth-intro { margin-bottom: 24px; font-size: 14px; }
-.auth-card label { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; font-weight: 500; }
+.auth-card h1 {
+  margin: 8px 0 10px;
+  font-size: clamp(2.35rem, 6vw, 3rem);
+  animation: auth-title-enter 800ms var(--ease-expo) 100ms backwards;
+}
+@keyframes auth-title-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.auth-intro {
+  margin-bottom: 24px;
+  font-size: 14px;
+  animation: auth-content-enter 800ms var(--ease-expo) 150ms backwards;
+}
+@keyframes auth-content-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.auth-card label {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+  font-weight: 500;
+}
 .auth-card label code { color: var(--muted); font-size: 12px; align-self: center; }
-.auth-card .feedback { min-height: 24px; margin: 6px 0 10px; }
-.auth-card .primary { width: 100%; min-height: 44px; }
-.auth-card .primary:not(:disabled):active { transform: scale(0.985); }
-#retry-session { margin-top: 16px; }
+
+/* Champ de saisie avec effet glow au focus */
+.auth-card input[type="password"] {
+  position: relative;
+  transition: all 320ms var(--ease-expo);
+}
+.auth-card input[type="password"]::placeholder {
+  transition: opacity 220ms var(--ease-expo);
+}
+.auth-card input[type="password"]:focus {
+  border-color: var(--accent);
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.36),
+    0 0 0 3px rgba(102, 212, 245, 0.18),
+    0 0 20px rgba(102, 212, 245, 0.25);
+  transform: translateY(-1px);
+}
+.auth-card input[type="password"]:focus::placeholder {
+  opacity: 0.5;
+}
+
+/* Animation d'erreur shake */
+.auth-card input[aria-invalid="true"] {
+  animation: input-shake 400ms ease-in-out;
+}
+@keyframes input-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-8px); }
+  75% { transform: translateX(8px); }
+}
+
+.auth-card .feedback {
+  min-height: 24px;
+  margin: 6px 0 10px;
+  animation: feedback-enter 300ms var(--ease-expo);
+}
+@keyframes feedback-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Bouton primaire avec effet de pulse au hover */
+.auth-card .primary {
+  width: 100%;
+  min-height: 44px;
+  position: relative;
+  overflow: hidden;
+  transition: all 280ms var(--ease-expo);
+}
+.auth-card .primary::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(255, 255, 255, 0.3), transparent 70%);
+  opacity: 0;
+  transform: scale(0.5);
+  transition: all 500ms var(--ease-expo);
+}
+@media (hover: hover) and (pointer: fine) {
+  .auth-card .primary:not(:disabled):hover {
+    transform: translateY(-2px);
+    box-shadow:
+      var(--accent-rim),
+      0 12px 32px rgba(42, 168, 224, 0.4);
+  }
+  .auth-card .primary:not(:disabled):hover::before {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+.auth-card .primary:not(:disabled):active {
+  transform: translateY(0) scale(0.985);
+  transition-duration: 90ms;
+}
+
+/* Animation du spinner */
+.auth-card .primary .spinner {
+  animation: spinner-pop 300ms var(--ease-expo);
+}
+@keyframes spinner-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+#retry-session {
+  margin-top: 16px;
+  animation: auth-content-enter 800ms var(--ease-expo) 200ms backwards;
+}
+
+/* Mascotte avec rotation subtile */
+.auth-card .brand-mascot {
+  transition: transform 400ms var(--ease-expo);
+}
+@media (hover: hover) and (pointer: fine) {
+  .auth-card .brand:hover .brand-mascot {
+    transform: rotate(8deg) scale(1.05);
+  }
+}
 
 /* --- App Shell: Floating Detached Top Navigation Bar --- */
 @media (min-width: 721px) {
@@ -983,4 +1166,23 @@ button.brand-mark:active { transform: scale(0.92); transition-duration: 90ms; }
   .auth-card .primary:not(:disabled):active { transform: none; }
   .spinner, #refresh-button[aria-busy="true"] .icon { animation: none; }
   .connection-signal[data-motion] { animation: none; opacity: 1; transform: var(--spark-center); }
+
+  /* Désactiver animations page de login */
+  .auth-screen,
+  .auth-card,
+  .auth-card h1,
+  .auth-intro,
+  #retry-session,
+  .auth-card .feedback,
+  .auth-card .primary .spinner { animation: none; }
+  .auth-core::before { transition: none; opacity: 0; }
+  .auth-card input[type="password"],
+  .auth-card input[type="password"]::placeholder,
+  .auth-card .primary,
+  .auth-card .primary::before,
+  .auth-card .brand-mascot { transition: none; }
+  .auth-card input[type="password"]:focus,
+  .auth-card .primary:not(:disabled):hover,
+  .auth-card .brand:hover .brand-mascot { transform: none; }
+  .auth-card input[aria-invalid="true"] { animation: none; }
 }
