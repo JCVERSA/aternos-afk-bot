@@ -75,7 +75,61 @@ for cmd in curl git; do
   fi
 done
 
-# 2. Node.js >= 22
+# 2. Cloudflared
+if ! command -v cloudflared >/dev/null 2>&1; then
+  hdr "Cloudflare Tunnel"
+  info "Installation de cloudflared..."
+  CLOUDFLARED_INSTALLED=0
+
+  # Méthode 1 : APT (si root)
+  if [ "$(id -u)" -eq 0 ] && command -v apt-get >/dev/null 2>&1; then
+    if apt-get update -qq && apt-get install -y -qq ca-certificates gnupg 2>/dev/null; then
+      mkdir -p /usr/share/keyrings
+      if curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg 2>/dev/null | gpg --dearmor -o /usr/share/keyrings/cloudflare-main.gpg 2>/dev/null; then
+        echo "deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared $(lsb_release -cs 2>/dev/null || echo "any") main" > /etc/apt/sources.list.d/cloudflared.list
+        if apt-get update -qq && apt-get install -y -qq cloudflared 2>/dev/null; then
+          CLOUDFLARED_INSTALLED=1
+          ok "cloudflared installé via APT"
+        fi
+      fi
+    fi
+  fi
+
+  # Méthode 2 : Téléchargement direct (si non root ou méthode 1 échouée)
+  if [ "${CLOUDFLARED_INSTALLED}" -eq 0 ]; then
+    ARCH="$(uname -m)"
+    case "${ARCH}" in
+      x86_64) CF_BIN="cloudflared-linux-amd64" ;;
+      aarch64) CF_BIN="cloudflared-linux-arm64" ;;
+      armv7l) CF_BIN="cloudflared-linux-arm" ;;
+      *) CF_BIN="" ;;
+    esac
+
+    if [ -n "${CF_BIN}" ]; then
+      BIN_DIR="${HOME}/.local/bin"
+      [ -n "${AFK_BIN_DIR:-}" ] && BIN_DIR="${AFK_BIN_DIR}"
+      [ "$(id -u)" -eq 0 ] && BIN_DIR="/usr/local/bin"
+
+      mkdir -p "${BIN_DIR}"
+      info "Téléchargement du binaire pour ${ARCH} dans ${BIN_DIR}..."
+      if curl -fsSL -o "${BIN_DIR}/cloudflared" "https://github.com/cloudflare/cloudflared/releases/latest/download/${CF_BIN}" 2>/dev/null; then
+        chmod +x "${BIN_DIR}/cloudflared"
+        CLOUDFLARED_INSTALLED=1
+        ok "cloudflared installé (binaire direct)"
+      fi
+    fi
+  fi
+
+  if [ "${CLOUDFLARED_INSTALLED}" -eq 1 ]; then
+    info "Version : $(cloudflared --version 2>&1 | head -n1 || echo 'inconnue')"
+  else
+    warn "Impossible d'installer cloudflared — installe-le manuellement si tu as besoin d'un tunnel"
+  fi
+else
+  ok "cloudflared déjà installé"
+fi
+
+# 3. Node.js >= 22
 NODE_OK=0
 if command -v node >/dev/null 2>&1; then
   NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
