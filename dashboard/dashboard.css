@@ -432,7 +432,7 @@ button.brand-mark:active { transform: scale(0.92); transition-duration: 90ms; }
   }
 }
 
-/* Partie gauche : mascotte + branding */
+/* Partie gauche : logo animé + branding */
 .auth-visual {
   display: flex;
   flex-direction: column;
@@ -452,51 +452,32 @@ button.brand-mark:active { transform: scale(0.92); transition-duration: 90ms; }
   }
 }
 
-.auth-mascot-wrapper {
+.auth-logo-wrapper {
   position: relative;
   display: grid;
   place-items: center;
-  animation: mascot-float 6s ease-in-out infinite;
+  animation: logo-float 6s ease-in-out infinite;
 }
-@keyframes mascot-float {
+@keyframes logo-float {
   0%, 100% {
     transform: translateY(0);
   }
   50% {
-    transform: translateY(-16px);
+    transform: translateY(-12px);
   }
 }
 
-.auth-mascot-hero {
+.auth-logo {
   position: relative;
   z-index: 1;
   width: 200px;
   height: 200px;
-  object-fit: contain;
-  filter: drop-shadow(0 12px 28px rgba(102, 212, 245, 0.3));
-  animation: mascot-rotate 20s linear infinite;
+  filter: drop-shadow(0 16px 36px rgba(102, 212, 245, 0.4));
+  transition: filter 0.4s var(--ease-expo);
+  cursor: pointer;
 }
-@keyframes mascot-rotate {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-.mascot-glow {
-  position: absolute;
-  inset: -40%;
-  background: radial-gradient(circle, rgba(102, 212, 245, 0.3), transparent 65%);
-  animation: glow-pulse 3s ease-in-out infinite;
-  pointer-events: none;
-}
-@keyframes glow-pulse {
-  0%, 100% {
-    opacity: 0.4;
-    transform: scale(0.9);
-  }
-  50% {
-    opacity: 0.8;
-    transform: scale(1.1);
-  }
+.auth-logo:hover {
+  filter: drop-shadow(0 20px 48px rgba(102, 212, 245, 0.6));
 }
 
 .auth-brand-large {
@@ -1238,7 +1219,7 @@ button.brand-mark:active { transform: scale(0.92); transition-duration: 90ms; }
     order: -1;
     padding: 20px;
   }
-  .auth-mascot-hero {
+  .auth-logo {
     width: 160px;
     height: 160px;
   }
