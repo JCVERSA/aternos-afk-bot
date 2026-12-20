@@ -1379,6 +1379,46 @@ button.brand-mark:active { transform: scale(0.92); transition-duration: 90ms; }
   .nav-link[aria-current] { border-color: Highlight; }
 }
 
+/* --- Animations d'icônes (line-md + customs) --- */
+.iconify {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+}
+
+/* Animation bounce au hover */
+@keyframes icon-bounce {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+}
+
+/* Animation pulse au click */
+@keyframes icon-pulse {
+  0% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.3); opacity: 0.7; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* Animation rotation pour refresh */
+#refresh-button[aria-busy="true"] .iconify {
+  animation: icon-spin 1s linear infinite;
+}
+@keyframes icon-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Animation shake pour erreur */
+.icon-shake {
+  animation: icon-shake 0.5s ease-in-out;
+}
+@keyframes icon-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
 /* --- Accessibility: Reduced Motion --- */
 @media (prefers-reduced-motion: reduce) {
   .button, .button::after, .nav-link, button.brand-mark, .glass-sheen { transition: none; }
@@ -1418,4 +1458,9 @@ button.brand-mark:active { transform: scale(0.92); transition-duration: 90ms; }
   .auth-card .primary:not(:disabled):hover,
   .auth-card .brand:hover .brand-mascot { transform: none; }
   .auth-card input[aria-invalid="true"] { animation: none; }
+
+  /* Désactiver animations d'icônes */
+  .iconify,
+  #refresh-button[aria-busy="true"] .iconify,
+  .icon-shake { animation: none !important; }
 }
