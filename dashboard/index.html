@@ -37,21 +37,37 @@
   </svg>
 
   <main id="auth-screen" class="auth-screen" aria-labelledby="login-title">
-    <section class="auth-card liquid-glass">
-      <div class="auth-core">
-        <div class="brand"><span class="brand-mark"><img class="brand-mascot" src="/mascots/01_teacup.webp" alt="" width="34" height="34"></span><span>AFK Bot<small>Aternos</small></span></div>
-        <p class="eyebrow view-index">Console locale</p>
-        <h1 id="login-title">Connexion</h1>
-        <p class="auth-intro muted">Accède à la console de ton bot Minecraft.</p>
-        <p id="session-check" class="muted" role="status">Vérification de la session…</p>
-        <button id="retry-session" class="button glass-button glass-interactive" type="button" hidden>Réessayer</button>
-        <form id="login-form" method="post" action="/" hidden>
-          <label for="token-input">Jeton d’accès <code>AFK_TOKEN</code></label>
-          <input id="token-input" type="password" autocomplete="current-password" aria-describedby="login-error" required>
-          <p id="login-error" class="feedback" role="status"></p>
-          <button id="login-button" class="button primary glass-interactive" type="submit"><span class="spinner" aria-hidden="true" hidden></span>Se connecter</button>
-        </form>
-        <noscript><p>Active JavaScript pour utiliser la console.</p></noscript>
+    <div class="auth-particles" aria-hidden="true"></div>
+    <section class="auth-container">
+      <div class="auth-visual">
+        <div class="auth-mascot-wrapper">
+          <img class="auth-mascot-hero" src="/mascots/01_teacup.webp" alt="" width="200" height="200">
+          <div class="mascot-glow"></div>
+        </div>
+        <div class="auth-brand-large">
+          <h2>AFK Bot</h2>
+          <p class="muted">Garde ton serveur Aternos actif 24/7</p>
+        </div>
+      </div>
+      <div class="auth-card liquid-glass">
+        <div class="auth-core">
+          <div class="brand"><span class="brand-mark"><img class="brand-mascot" src="/mascots/01_teacup.webp" alt="" width="34" height="34"></span><span>AFK Bot<small>Aternos</small></span></div>
+          <p class="eyebrow view-index">Console locale</p>
+          <h1 id="login-title">Connexion</h1>
+          <p class="auth-intro muted">Accède à la console de ton bot Minecraft.</p>
+          <p id="session-check" class="muted" role="status">Vérification de la session…</p>
+          <button id="retry-session" class="button glass-button glass-interactive" type="button" hidden>Réessayer</button>
+          <form id="login-form" method="post" action="/" hidden>
+            <label for="token-input">Jeton d’accès <code>AFK_TOKEN</code></label>
+            <div class="input-with-icon">
+              <svg class="input-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" aria-hidden="true"><path d="M216 112v96a8 8 0 0 1-8 8H48a8 8 0 0 1-8-8v-96a8 8 0 0 1 8-8h160a8 8 0 0 1 8 8" opacity=".2"/><path d="M208 80h-32V56a48 48 0 0 0-96 0v24H48a16 16 0 0 0-16 16v112a16 16 0 0 0 16 16h160a16 16 0 0 0 16-16V96a16 16 0 0 0-16-16M96 56a32 32 0 0 1 64 0v24H96Zm112 152H48V96h160zm-68-56a12 12 0 1 1-12-12a12 12 0 0 1 12 12"/></svg>
+              <input id="token-input" type="password" autocomplete="current-password" aria-describedby="login-error" placeholder="Saisis ton jeton AFK_TOKEN" required>
+            </div>
+            <p id="login-error" class="feedback" role="status"></p>
+            <button id="login-button" class="button primary glass-interactive" type="submit"><span class="spinner" aria-hidden="true" hidden></span>Se connecter</button>
+          </form>
+          <noscript><p>Active JavaScript pour utiliser la console.</p></noscript>
+        </div>
       </div>
     </section>
   </main>
